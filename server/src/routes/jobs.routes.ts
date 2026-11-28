@@ -3,6 +3,7 @@ import { StoreService } from '../services/store.service.js';
 import { AutomationService } from '../services/automation.service.js';
 import { AuthService } from '../services/auth.service.js';
 import { MatchingService } from '../services/matching.service.js';
+import { MncService } from '../services/mnc.service.js';
 import { UserAccount } from '../types.js';
 
 export const jobsRouter = Router();
@@ -24,10 +25,12 @@ jobsRouter.get('/', async (req, res) => {
     const lastRunDate = auto?.lastRun ? new Date(auto.lastRun).toDateString() : '';
     const todayDate = new Date().toDateString();
 
-    // Auto-refresh if cache is empty OR stale from a previous day
-    if (jobs.length === 0 || (lastRunDate && lastRunDate !== todayDate)) {
-      await AutomationService.executeDailyHarvest();
-      jobs = StoreService.getCachedJobs();
+    // Asynchronous background harvest if empty or stale — serves immediate results without timing out
+    if (jobs.length === 0) {
+      AutomationService.executeDailyHarvest().catch(err => console.error('[Background Harvest Error]:', err.message));
+      jobs = MncService.getMncJobs();
+    } else if (lastRunDate && lastRunDate !== todayDate) {
+      AutomationService.executeDailyHarvest().catch(err => console.error('[Background Harvest Error]:', err.message));
     }
 
     // Filter out not interested
