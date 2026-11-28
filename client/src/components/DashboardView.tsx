@@ -81,16 +81,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-              Welcome back, <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-200">{profile?.name || 'Yasharth Singhal'}</span>!
+              Welcome back, <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-200">{profile?.name || 'Candidate'}</span>!
             </h1>
 
             <p className="text-sm text-zinc-400 leading-relaxed">
-              Full Stack Engineer • <span className="text-zinc-300 font-medium">{profile?.collegeName || 'ABES Engineering College (ABESEC), Ghaziabad'}</span> (MCA 2026).
-              Your automated pipeline is scanning 3,000+ verified career portals across Greenhouse, Lever, Ashby, Google, Amazon, and TCS.
+              {profile?.targetRoles?.[0] || 'Software Professional'} {profile?.collegeName ? `• ${profile.collegeName}` : ''}
+              {profile?.location ? ` • ${profile.location}` : ''}
             </p>
 
             <div className="flex flex-wrap items-center gap-1.5 pt-2">
-              {(profile?.coreSkills || ['React', 'Next.js', 'Node.js', 'TypeScript', 'PostgreSQL', 'Tailwind', 'Docker']).slice(0, 7).map(skill => (
+              {(profile?.coreSkills || []).slice(0, 7).map(skill => (
                 <span key={skill} className="px-2.5 py-0.5 rounded-md text-[11px] font-mono bg-zinc-800/80 text-zinc-300 border border-zinc-700/60">
                   {skill}
                 </span>

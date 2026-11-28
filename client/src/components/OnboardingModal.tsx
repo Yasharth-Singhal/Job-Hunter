@@ -41,10 +41,10 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ onCompleted })
     email: '',
     phone: '',
     location: 'India (Open to Global Remote)',
-    targetRoles: ['Software Engineer', 'Frontend Developer', 'Full Stack Developer'],
-    coreSkills: ['React', 'JavaScript', 'TypeScript', 'Node.js', 'Tailwind CSS'],
-    extracurriculars: ['Video Editing', 'Online Tutoring', 'Content Writing'],
-    interests: ['Video Editing', 'Online Math & CS Tutoring', 'Technical Writing'],
+    targetRoles: [],
+    coreSkills: [],
+    extracurriculars: [],
+    interests: [],
     minHourlyRate: 20,
     githubUrl: '',
     linkedinUrl: '',
@@ -69,21 +69,31 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ onCompleted })
     setFileName(file.name);
     setErrorMsg(null);
 
-    // Read file text
+    const isPdf = file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
+
     const reader = new FileReader();
     reader.onload = async (event) => {
-      const text = event.target?.result as string;
-      if (!text || text.trim().length === 0) {
-        setErrorMsg('Could not read text from this file. You can paste your resume text below directly.');
+      const result = event.target?.result as string;
+      if (!result || result.trim().length === 0) {
+        setErrorMsg('Could not read file content. You can paste your resume text below directly.');
         return;
       }
-      setResumeText(text);
-      await triggerParse(file.name, text);
+      if (isPdf) {
+        await triggerParse(file.name, '', result);
+      } else {
+        setResumeText(result);
+        await triggerParse(file.name, result);
+      }
     };
     reader.onerror = () => {
       setErrorMsg('Failed to read file. Please paste your resume text in the box below.');
     };
-    reader.readAsText(file);
+
+    if (isPdf) {
+      reader.readAsDataURL(file);
+    } else {
+      reader.readAsText(file);
+    }
   };
 
   const handlePasteSubmit = async () => {
@@ -94,13 +104,14 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ onCompleted })
     await triggerParse(fileName || 'Pasted_Resume.txt', resumeText);
   };
 
-  const triggerParse = async (fName: string, text: string) => {
+  const triggerParse = async (fName: string, text?: string, base64?: string) => {
     setParsing(true);
     setErrorMsg(null);
     try {
       const res = await axios.post('/api/profile/upload-resume', {
         fileName: fName,
-        text
+        text: text || '',
+        base64: base64 || ''
       });
       if (res.data?.success && res.data?.profile) {
         setFormData(res.data.profile);
@@ -235,7 +246,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ onCompleted })
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none focus:border-zinc-600"
-                    placeholder="e.g. Yasharth Singhal"
+                    placeholder="e.g. John Doe"
                     required
                   />
                 </div>
@@ -247,7 +258,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ onCompleted })
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none focus:border-zinc-600"
-                    placeholder="e.g. yasharth@gmail.com"
+                    placeholder="e.g. candidate@gmail.com"
                     required
                   />
                 </div>

@@ -34,9 +34,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [name, setName] = useState('Yasharth Singhal');
-  const [collegeName, setCollegeName] = useState('ABES Engineering College (ABESEC), Ghaziabad');
-  const [phone, setPhone] = useState('9720277774');
+  const [name, setName] = useState('');
+  const [collegeName, setCollegeName] = useState('');
+  const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -233,7 +233,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           required
                           value={name}
                           onChange={(e) => setName(e.target.value)}
-                          placeholder="Yasharth Singhal"
+                          placeholder="e.g. John Doe"
                           className="w-full pl-9 pr-3 py-2 text-xs bg-zinc-950 border border-zinc-800 rounded-xl text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500 transition-colors"
                         />
                       </div>
@@ -248,7 +248,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           required
                           value={collegeName}
                           onChange={(e) => setCollegeName(e.target.value)}
-                          placeholder="ABES Engineering College (ABESEC), Ghaziabad"
+                          placeholder="e.g. IIT, BITS, ABESEC, etc."
                           className="w-full pl-9 pr-3 py-2 text-xs bg-zinc-950 border border-zinc-800 rounded-xl text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500 transition-colors"
                         />
                       </div>

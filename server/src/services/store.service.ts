@@ -521,18 +521,40 @@ export class StoreService {
     return this.readData().applications || [];
   }
 
-  public static addApplication(app: Omit<TrackedApplication, 'id'>): TrackedApplication {
+  public static getApplicationsForUser(user?: UserAccount | null): TrackedApplication[] {
+    if (!user) return [];
     const data = this.readData();
-    // Check if already in applications
-    const existingIndex = data.applications.findIndex(a => a.jobId === app.jobId);
+    const isOwnerAdmin = this.isYasharthUser(user);
+    return (data.applications || []).filter(a => {
+      if (a.ownerId && a.ownerId === user.id) return true;
+      if (a.ownerEmail && a.ownerEmail.toLowerCase() === user.email.toLowerCase()) return true;
+      if (isOwnerAdmin && (!a.ownerId && !a.ownerEmail)) return true;
+      return false;
+    });
+  }
+
+  public static addApplication(app: Omit<TrackedApplication, 'id'>): TrackedApplication {
+    return this.addApplicationForUser(app, null);
+  }
+
+  public static addApplicationForUser(app: Omit<TrackedApplication, 'id'>, user?: UserAccount | null): TrackedApplication {
+    const data = this.readData();
+    const ownerId = user ? user.id : 'guest';
+    const ownerEmail = user ? user.email.toLowerCase() : 'guest@jobhunter.ai';
+    
+    const existingIndex = data.applications.findIndex(a => 
+      a.jobId === app.jobId && (a.ownerId === ownerId || a.ownerEmail === ownerEmail)
+    );
     if (existingIndex !== -1) {
-      data.applications[existingIndex] = { ...data.applications[existingIndex], ...app };
+      data.applications[existingIndex] = { ...data.applications[existingIndex], ...app, ownerId, ownerEmail };
       this.saveData();
       return data.applications[existingIndex];
     }
 
     const newApp: TrackedApplication = {
       ...app,
+      ownerId,
+      ownerEmail,
       id: 'app_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7)
     };
     data.applications.unshift(newApp);
@@ -541,20 +563,33 @@ export class StoreService {
   }
 
   public static updateApplication(id: string, updates: Partial<TrackedApplication>): TrackedApplication | null {
+    return this.updateApplicationForUser(id, updates, null);
+  }
+
+  public static updateApplicationForUser(id: string, updates: Partial<TrackedApplication>, user?: UserAccount | null): TrackedApplication | null {
     const data = this.readData();
     const index = data.applications.findIndex(a => a.id === id);
     if (index === -1) return null;
+    if (user && data.applications[index].ownerId && data.applications[index].ownerId !== user.id) {
+      return null;
+    }
     data.applications[index] = { ...data.applications[index], ...updates };
     this.saveData();
     return data.applications[index];
   }
 
   public static deleteApplication(id: string): boolean {
+    return this.deleteApplicationForUser(id, null);
+  }
+
+  public static deleteApplicationForUser(id: string, user?: UserAccount | null): boolean {
     const data = this.readData();
-    const initialLen = data.applications.length;
+    const target = data.applications.find(a => a.id === id);
+    if (!target) return false;
+    if (user && target.ownerId && target.ownerId !== user.id) return false;
     data.applications = data.applications.filter(a => a.id !== id);
     this.saveData();
-    return data.applications.length < initialLen;
+    return true;
   }
 
   // Not Interested (Never Show Again)

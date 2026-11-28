@@ -136,7 +136,7 @@ export const JobCard: React.FC<JobCardProps> = ({
     }
   };
 
-  const tailoredNote = `Hi ${job.company} Team,\n\nI am applying for the ${job.title} role. With experience in ${(profile?.coreSkills || []).slice(0, 4).join(', ')}, I build high-performance web applications and autonomous tools. My portfolio: ${profile?.portfolioUrl || 'yasharth.dev'} | GitHub: ${profile?.githubUrl || 'github.com/Yasharth-Singhal'}.\n\nLooking forward to contributing to your roadmap!`;
+  const tailoredNote = `Hi ${job.company} Team,\n\nI am applying for the ${job.title} role. With experience in ${(profile?.coreSkills || []).slice(0, 4).join(', ')}, I build high-performance web applications and autonomous tools.${profile?.portfolioUrl ? ` Portfolio: ${profile.portfolioUrl}` : ''}${profile?.githubUrl ? ` | GitHub: ${profile.githubUrl}` : ''}.\n\nLooking forward to contributing to your roadmap!`;
 
   return (
     <div className={`group rounded-xl border bg-zinc-900/60 hover:bg-zinc-900 hover:border-zinc-700 p-5 transition-all duration-200 flex flex-col justify-between shadow-sm hover:shadow-lg ${

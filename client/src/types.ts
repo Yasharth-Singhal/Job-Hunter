@@ -310,6 +310,8 @@ export type ApplicationStatus = 'discovered' | 'bookmarked' | 'will-apply' | 'ap
 
 export interface TrackedApplication {
   id: string;
+  ownerId?: string;
+  ownerEmail?: string;
   jobId: string;
   jobTitle: string;
   company: string;

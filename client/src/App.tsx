@@ -114,6 +114,7 @@ export const App: React.FC = () => {
   const [contractGeneratorOpen, setContractGeneratorOpen] = useState(false);
   const [selectedJobForPrepChart, setSelectedJobForPrepChart] = useState<Job | null>(null);
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
+  const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [isLightMode, setIsLightMode] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -127,6 +128,7 @@ export const App: React.FC = () => {
     const token = localStorage.getItem('jobhunter_auth_token');
     if (!token) {
       delete axios.defaults.headers.common['Authorization'];
+      setCurrentUser(null);
       return;
     }
     axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
@@ -136,6 +138,10 @@ export const App: React.FC = () => {
       });
       if (res.data?.user) {
         setCurrentUser(res.data.user);
+      } else {
+        localStorage.removeItem('jobhunter_auth_token');
+        delete axios.defaults.headers.common['Authorization'];
+        setCurrentUser(null);
       }
     } catch {
       localStorage.removeItem('jobhunter_auth_token');
@@ -158,9 +164,12 @@ export const App: React.FC = () => {
     localStorage.removeItem('jobhunter_auth_token');
     delete axios.defaults.headers.common['Authorization'];
     setCurrentUser(null);
+    setProfile(null);
     setProfiles([]);
-    showToast('Logged out — switched to Guest Mode');
-    loadData();
+    setJobs([]);
+    setGigs([]);
+    setApplications([]);
+    showToast('Logged out successfully');
   };
 
   const loadData = async () => {
@@ -190,11 +199,35 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    const token = localStorage.getItem('jobhunter_auth_token');
-    if (token) {
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    }
-    checkAuth().then(() => loadData());
+    const init = async () => {
+      const token = localStorage.getItem('jobhunter_auth_token');
+      if (token) {
+        axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+        try {
+          const res = await axios.get('/api/auth/me', {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          if (res.data?.user) {
+            setCurrentUser(res.data.user);
+            await loadData();
+          } else {
+            localStorage.removeItem('jobhunter_auth_token');
+            delete axios.defaults.headers.common['Authorization'];
+            setCurrentUser(null);
+          }
+        } catch {
+          localStorage.removeItem('jobhunter_auth_token');
+          delete axios.defaults.headers.common['Authorization'];
+          setCurrentUser(null);
+        }
+      } else {
+        delete axios.defaults.headers.common['Authorization'];
+        setCurrentUser(null);
+      }
+      setIsAuthChecking(false);
+    };
+
+    init();
   }, []);
 
   const handleRefresh = async () => {
@@ -563,6 +596,54 @@ export const App: React.FC = () => {
   const totalGigsPages = Math.max(1, Math.ceil(filteredGigs.length / GIGS_PER_PAGE));
   const safeGigsPage = Math.min(gigsPage, totalGigsPages);
   const paginatedGigs = filteredGigs.slice((safeGigsPage - 1) * GIGS_PER_PAGE, safeGigsPage * GIGS_PER_PAGE);
+
+  if (isAuthChecking) {
+    return (
+      <div className="min-h-screen bg-zinc-950 flex flex-col items-center justify-center text-white font-['Plus_Jakarta_Sans',sans-serif]">
+        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center text-zinc-950 font-black text-2xl mb-4 shadow-xl shadow-emerald-500/20 animate-pulse">
+          CH
+        </div>
+        <div className="text-sm font-semibold tracking-wide text-zinc-400">Loading CareerHunter AI...</div>
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col items-center justify-center p-4 font-['Plus_Jakarta_Sans',sans-serif]">
+        <div className="max-w-md w-full bg-zinc-900 border border-zinc-800 rounded-3xl p-8 text-center shadow-2xl space-y-6">
+          <div className="mx-auto w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-zinc-950 font-black text-2xl shadow-xl shadow-emerald-500/20">
+            CH
+          </div>
+          <div>
+            <h1 className="text-2xl font-black text-white tracking-tight">CareerHunter AI</h1>
+            <p className="text-xs text-zinc-400 mt-2 leading-relaxed">
+              Autonomous multi-tenant job & gig hunter. Sign in or create an account to unlock real-time verified ATS openings, AI resume calibration, and custom job matching.
+            </p>
+          </div>
+          <div className="pt-2 flex flex-col gap-3">
+            <button
+              onClick={() => setAuthModalOpen(true)}
+              className="w-full py-3.5 px-4 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shadow-lg shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <UserCheck className="w-4 h-4" />
+              <span>Sign In / Create Account</span>
+            </button>
+          </div>
+          <div className="text-[11px] text-zinc-500 pt-2 border-t border-zinc-800">
+            Protected Multi-Tenant Architecture • Role-Based Access Control
+          </div>
+        </div>
+        <AuthModal
+          isOpen={authModalOpen}
+          onClose={() => setAuthModalOpen(false)}
+          currentUser={currentUser}
+          onLoginSuccess={handleLoginSuccess}
+          onLogout={handleLogout}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-zinc-950 text-zinc-100 flex flex-col font-['Plus_Jakarta_Sans',sans-serif]">

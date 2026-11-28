@@ -24,9 +24,9 @@ export const ContractGeneratorModal: React.FC<ContractGeneratorModalProps> = ({ 
   const [deliveryDays, setDeliveryDays] = useState(7);
   const [copied, setCopied] = useState(false);
 
-  const candidateName = profile?.name || 'Yasharth Singhal';
-  const candidateEmail = profile?.email || 'yashsinghal6244@gmail.com';
-  const candidatePhone = profile?.phone || '9720277774';
+  const candidateName = profile?.name || 'Candidate';
+  const candidateEmail = profile?.email || '';
+  const candidatePhone = profile?.phone || '';
 
   const depositINR = Math.round(totalFeeINR * 0.5);
   const finalINR = totalFeeINR - depositINR;

@@ -11,17 +11,17 @@ interface TailoredResumeModalProps {
 export const TailoredResumeModal: React.FC<TailoredResumeModalProps> = ({ job, profile, onClose }) => {
   if (!job) return null;
 
-  const candidateName = profile?.name || 'Yasharth Singhal';
-  const email = profile?.email || 'yashsinghal6244@gmail.com';
-  const phone = profile?.phone || '9720277774';
-  const location = profile?.location || 'Noida / Delhi-NCR, India';
-  const college = profile?.collegeName || 'ABES Engineering College (ABESEC), Ghaziabad';
-  const portfolio = profile?.portfolioUrl || 'https://yasharth.dev';
-  const github = profile?.githubUrl || 'https://github.com/Yasharth-Singhal';
-  const linkedin = profile?.linkedinUrl || 'https://linkedin.com/in/yasharth-singhal';
+  const candidateName = profile?.name || 'Candidate';
+  const email = profile?.email || '';
+  const phone = profile?.phone || '';
+  const location = profile?.location || 'India';
+  const college = profile?.collegeName || '';
+  const portfolio = profile?.portfolioUrl || '';
+  const github = profile?.githubUrl || '';
+  const linkedin = profile?.linkedinUrl || '';
 
   const coreSkills = Array.from(new Set([
-    ...(profile?.coreSkills || ['React', 'TypeScript', 'Node.js', 'JavaScript']),
+    ...(profile?.coreSkills || []),
     ...(job.requirements || []).slice(0, 4)
   ]));
 

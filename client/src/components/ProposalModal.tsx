@@ -27,7 +27,8 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({ gig, profile, onCl
       } catch (err) {
         // Fallback local template
         const candidateName = profile?.name || 'Candidate';
-        setProposal(`Hi there,\n\nI saw your posting for "${gig.title}" and would love to work on this with you.\n\nWith experience in ${gig.matchedSkills.join(', ')}, I can deliver top quality results quickly.\nPortfolio: ${profile?.portfolioUrl || 'https://yasharth.dev'}\n\nLooking forward to speaking with you!\n\nBest,\n${candidateName}`);
+        const portfolioLine = profile?.portfolioUrl ? `\nPortfolio: ${profile.portfolioUrl}` : '';
+        setProposal(`Hi there,\n\nI saw your posting for "${gig.title}" and would love to work on this with you.\n\nWith experience in ${gig.matchedSkills.join(', ')}, I can deliver top quality results quickly.${portfolioLine}\n\nLooking forward to speaking with you!\n\nBest,\n${candidateName}`);
       } finally {
         setLoading(false);
       }

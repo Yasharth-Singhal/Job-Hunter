@@ -19,6 +19,7 @@ import { authRouter } from './routes/auth.routes.js';
 import { AutomationService } from './services/automation.service.js';
 import { TelegramBotService } from './services/telegramBot.service.js';
 import { AuthService } from './services/auth.service.js';
+import { connectDB } from './db/connection.js';
 
 dotenv.config();
 
@@ -73,8 +74,10 @@ if (fs.existsSync(clientDistPath)) {
   });
 }
 
-app.listen(Number(PORT), '0.0.0.0', () => {
+app.listen(Number(PORT), '0.0.0.0', async () => {
   console.log(`⚡ CareerHunter Server listening on port ${PORT}`);
+  // Connect to MongoDB Atlas
+  await connectDB();
   // Initialize Auth defaults
   AuthService.ensureInitialized();
   // Initialize daily cron scheduler

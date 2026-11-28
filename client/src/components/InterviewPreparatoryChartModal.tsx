@@ -389,7 +389,7 @@ export const InterviewPreparatoryChartModal: React.FC<InterviewPreparatoryChartM
                   </div>
 
                   <div className="p-3 rounded-lg bg-zinc-900/80 border border-zinc-800/80 space-y-1">
-                    <div className="text-[11px] font-bold text-emerald-400">🗣️ Model Response (Yasharth Singhal):</div>
+                    <div className="text-[11px] font-bold text-emerald-400">🗣️ Model Response ({profile?.name || 'Candidate'}):</div>
                     <div className="text-xs text-zinc-300 italic leading-relaxed">"{starQ.sampleAnswer}"</div>
                   </div>
                 </div>
@@ -431,7 +431,7 @@ export const InterviewPreparatoryChartModal: React.FC<InterviewPreparatoryChartM
         {/* Modal Footer */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 sm:p-5 border-t border-zinc-800 bg-zinc-950/60">
           <div className="text-xs text-zinc-500">
-            Exported for <b>{profile?.name || 'Yasharth Singhal'}</b> • Auto-synced with Telegram bot
+            Exported for <b>{profile?.name || 'Candidate'}</b> • Auto-synced with Telegram bot
           </div>
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <button
