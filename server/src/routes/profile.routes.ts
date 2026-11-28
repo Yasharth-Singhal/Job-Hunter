@@ -1,10 +1,12 @@
 import { Router, Request } from 'express';
+import { createRequire } from 'module';
 import { StoreService } from '../services/store.service.js';
 import { AutomationService } from '../services/automation.service.js';
 import { AuthService } from '../services/auth.service.js';
 import { UserAccount } from '../types.js';
-// @ts-ignore
-import pdfParse from 'pdf-parse';
+
+const require = createRequire(import.meta.url);
+const pdfParse = require('pdf-parse');
 
 export const profileRouter = Router();
 
