@@ -1,0 +1,218 @@
+import axios from 'axios';
+import { Job, WorkplaceType, ExperienceTier } from '../types.js';
+
+function detectWorkplaceType(locStr: string, isRemoteFlag?: boolean): WorkplaceType {
+  if (isRemoteFlag) return 'remote';
+  const l = (locStr || '').toLowerCase();
+  if (l.includes('remote') || l.includes('anywhere') || l.includes('work from home')) return 'remote';
+  if (l.includes('hybrid')) return 'hybrid';
+  return 'onsite';
+}
+
+function detectExperienceTier(titleStr: string, descStr?: string): ExperienceTier {
+  const t = (titleStr + ' ' + (descStr || '')).toLowerCase();
+  if (t.includes('intern') || t.includes('graduate') || t.includes('entry') || t.includes('fresher') || t.includes('trainee') || t.includes('associate')) {
+    return 'fresher';
+  }
+  if (t.includes('senior') || t.includes('lead') || t.includes('principal') || t.includes('architect') || t.includes('staff')) {
+    return 'mid-senior';
+  }
+  return 'junior';
+}
+
+function buildIntel(companyName: string, roleTitle: string, domain?: string) {
+  const clean = companyName.replace(/[^a-zA-Z0-9 ]/g, '').trim();
+  const safeDomain = domain || `${clean.toLowerCase().replace(/\s+/g, '')}.com`;
+  return {
+    recruiterTitle: `${clean} Talent Acquisition Lead`,
+    recruiterEmailPattern: `careers@${safeDomain} or talent@${safeDomain}`,
+    linkedinRecruiterUrl: `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`"Recruiter" OR "Talent" ${clean}`)}`,
+    linkedinManagerUrl: `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`"Engineering Manager" OR "Lead" ${clean}`)}`,
+    connectionNote: `Hi! I noticed the ${roleTitle} opening at ${clean}. With my technical background, I'd love to connect and follow your team's engineering milestones.`
+  };
+}
+
+export class LiveFeedService {
+  /**
+   * Fetch active tech openings from Arbeitnow API
+   */
+  public static async fetchArbeitnowJobs(): Promise<Job[]> {
+    try {
+      const res = await axios.get('https://www.arbeitnow.com/api/job-board-api', {
+        headers: { 'User-Agent': 'CareerHunterAI/1.0' },
+        timeout: 9000
+      });
+
+      const items = res.data?.data || [];
+      return items.slice(0, 30).map((item: any): Job => {
+        const title = item.title?.trim() || 'Software Engineer';
+        const company = item.company_name?.trim() || 'Tech Company';
+        const isRemote = Boolean(item.remote);
+        const location = item.location || (isRemote ? 'Remote, Worldwide' : 'Global / Remote');
+        const tags = Array.isArray(item.tags) ? item.tags : [];
+        const domain = `${company.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`;
+
+        return {
+          id: `arb_${item.slug || Math.random().toString(36).substring(7)}`,
+          title,
+          company,
+          companyDomain: domain,
+          location,
+          city: isRemote ? undefined : item.location,
+          isRemote,
+          workplaceType: detectWorkplaceType(location, isRemote),
+          experienceLevel: detectExperienceTier(title, item.description),
+          type: 'full-time',
+          source: 'direct',
+          directApplyUrl: item.url || `https://www.arbeitnow.com/jobs/${item.slug}`,
+          descriptionSnippet: (item.description || '').replace(/<[^>]+>/g, ' ').slice(0, 240) + '...',
+          fullDescription: (item.description || '').replace(/<[^>]+>/g, ' ').slice(0, 3000),
+          responsibilities: [
+            `Design and build production features for ${company}'s core platform.`,
+            `Collaborate with cross-functional product and engineering teams.`,
+            `Ensure system reliability, test coverage, and documentation standards.`
+          ],
+          requirements: tags.length > 0 ? tags.map((t: string) => `Proficiency in ${t}`) : ['Relevant engineering background or practical experience.'],
+          salary: isRemote ? '₹18 - 36 LPA' : 'Competitive / Industry Standard',
+          benefits: ['Remote Work Options', 'Health & Wellness', 'Learning Stipend'],
+          postedAt: item.created_at ? new Date(item.created_at * 1000).toLocaleDateString() : 'Recently posted',
+          matchScore: 0,
+          matchReasons: [],
+          hiringTeam: buildIntel(company, title, domain),
+          category: 'core-career',
+          isVerifiedDirect: true
+        };
+      });
+    } catch (err: any) {
+      console.warn('[LiveFeed] Arbeitnow feed error:', err.message);
+      return [];
+    }
+  }
+
+  /**
+   * Fetch live verified tech roles from Remotive API
+   */
+  public static async fetchRemotiveJobs(): Promise<Job[]> {
+    try {
+      const res = await axios.get('https://remotive.com/api/remote-jobs?limit=25', {
+        headers: { 'User-Agent': 'CareerHunterAI/1.0' },
+        timeout: 9000
+      });
+
+      const items = res.data?.jobs || [];
+      return items.slice(0, 25).map((item: any): Job => {
+        const title = item.title?.trim() || 'Software Engineer';
+        const company = item.company_name?.trim() || 'Remote Tech Co';
+        const tags = Array.isArray(item.tags) ? item.tags : [];
+        const domain = `${company.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`;
+
+        return {
+          id: `rem_${item.id || Math.random().toString(36).substring(7)}`,
+          title,
+          company,
+          companyDomain: domain,
+          location: item.candidate_required_location || 'Remote, Worldwide',
+          city: undefined,
+          isRemote: true,
+          workplaceType: 'remote',
+          experienceLevel: detectExperienceTier(title, item.description),
+          type: 'full-time',
+          source: 'remotive',
+          directApplyUrl: item.url,
+          descriptionSnippet: (item.description || '').replace(/<[^>]+>/g, ' ').slice(0, 240) + '...',
+          fullDescription: (item.description || '').replace(/<[^>]+>/g, ' ').slice(0, 3000),
+          responsibilities: [
+            `Develop scalable microservices, web apps, or backend APIs for global distributed users.`,
+            `Maintain continuous delivery pipelines and cloud infrastructure.`,
+            `Participate in architecture reviews and sprint planning.`
+          ],
+          requirements: tags.length > 0 ? tags.map((t: string) => `Hands-on experience with ${t}`) : ['Strong foundation in computer science and modern frameworks.'],
+          salary: item.salary && item.salary.trim() ? item.salary : '₹20 - 45 LPA ($40k-$90k USD)',
+          benefits: ['100% Remote', 'Flexible Hours', 'Home Office Budget'],
+          postedAt: item.publication_date ? new Date(item.publication_date).toLocaleDateString() : 'Recently posted',
+          matchScore: 0,
+          matchReasons: [],
+          hiringTeam: buildIntel(company, title, domain),
+          category: 'core-career',
+          isVerifiedDirect: true
+        };
+      });
+    } catch (err: any) {
+      console.warn('[LiveFeed] Remotive feed error:', err.message);
+      return [];
+    }
+  }
+
+  /**
+   * Fetch tech openings from Jobicy API
+   */
+  public static async fetchJobicyJobs(): Promise<Job[]> {
+    try {
+      const res = await axios.get('https://jobicy.com/api/v2/remote-jobs?count=20', {
+        headers: { 'User-Agent': 'CareerHunterAI/1.0' },
+        timeout: 9000
+      });
+
+      const items = res.data?.jobs || [];
+      return items.slice(0, 20).map((item: any): Job => {
+        const title = item.jobTitle?.trim() || 'Software Engineer';
+        const company = item.companyName?.trim() || 'Global Tech';
+        const domain = `${company.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`;
+
+        return {
+          id: `jbc_${item.id || Math.random().toString(36).substring(7)}`,
+          title,
+          company,
+          companyDomain: domain,
+          location: item.jobGeo || 'Remote / Global',
+          city: undefined,
+          isRemote: true,
+          workplaceType: 'remote',
+          experienceLevel: detectExperienceTier(title, item.jobExcerpt),
+          type: 'full-time',
+          source: 'direct',
+          directApplyUrl: item.url,
+          descriptionSnippet: (item.jobExcerpt || item.jobDescription || '').replace(/<[^>]+>/g, ' ').slice(0, 240) + '...',
+          fullDescription: (item.jobDescription || '').replace(/<[^>]+>/g, ' ').slice(0, 3000),
+          responsibilities: [
+            `Deliver clean, maintainable, and well-tested code for high-traffic platforms.`,
+            `Troubleshoot issues across staging and production environments.`
+          ],
+          requirements: ['Degree in Engineering/CS or equivalent industry experience.'],
+          salary: item.annualSalaryMin ? `₹${Math.round(item.annualSalaryMin / 100000)} - ${Math.round((item.annualSalaryMax || item.annualSalaryMin * 1.5) / 100000)} LPA` : '₹15 - 32 LPA',
+          benefits: ['Remote First', 'Annual Bonus', 'Health Insurance'],
+          postedAt: item.pubDate ? new Date(item.pubDate).toLocaleDateString() : 'Recently posted',
+          matchScore: 0,
+          matchReasons: [],
+          hiringTeam: buildIntel(company, title, domain),
+          category: 'core-career',
+          isVerifiedDirect: true
+        };
+      });
+    } catch (err: any) {
+      console.warn('[LiveFeed] Jobicy feed error:', err.message);
+      return [];
+    }
+  }
+
+  /**
+   * Aggregate all live dynamic feeds
+   */
+  public static async fetchAllLiveFeeds(): Promise<Job[]> {
+    const results = await Promise.allSettled([
+      this.fetchArbeitnowJobs(),
+      this.fetchRemotiveJobs(),
+      this.fetchJobicyJobs()
+    ]);
+
+    const liveJobs: Job[] = [];
+    results.forEach(r => {
+      if (r.status === 'fulfilled') {
+        liveJobs.push(...r.value);
+      }
+    });
+
+    console.log(`[LiveFeed] Harvested ${liveJobs.length} live fresh listings from external APIs.`);
+    return liveJobs;
+  }
+}

@@ -307,8 +307,18 @@ export const App: React.FC = () => {
     }
   };
 
-  // WILL APPLY: Marks as will apply
+  // WILL APPLY: Toggles will apply
   const handleWillApply = async (job: Job) => {
+    const existing = applications.find(a => a.jobId === job.id);
+    if (existing && existing.status === 'will-apply') {
+      try {
+        await axios.delete(`/api/tracker/${existing.id}`);
+        setApplications(applications.filter(a => a.id !== existing.id));
+        showToast(`Removed "${job.title}" from Will Apply.`);
+      } catch (err) {}
+      return;
+    }
+
     try {
       const res = await axios.post('/api/tracker', {
         jobId: job.id,

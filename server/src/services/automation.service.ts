@@ -1,6 +1,7 @@
 import cron from 'node-cron';
 import { StoreService } from './store.service.js';
 import { AtsService } from './ats.service.js';
+import { LiveFeedService } from './liveFeed.service.js';
 import { MncService } from './mnc.service.js';
 import { GigService } from './gig.service.js';
 import { MatchingService } from './matching.service.js';
@@ -18,20 +19,21 @@ export class AutomationService {
     }
 
     this.isRunning = true;
-    console.log('[Automation] 🚀 Starting Autonomous Job & Gig Harvest (Unlimited verified direct listings)...');
+    console.log('[Automation] 🚀 Starting Autonomous Job & Gig Harvest (Live feeds + ATS + MNCs)...');
 
     try {
       const profile = StoreService.getActiveProfile();
       const notInterestedIds = StoreService.getNotInterestedJobIds();
 
-      // 1. Fetch ATS + MNC jobs + remote gigs
-      const [atsJobs, mncJobs, remoteGigs] = await Promise.all([
-        AtsService.harvestAllAtsJobs(),
+      // 1. Fetch ATS + Live External APIs + MNC jobs + remote gigs
+      const [atsJobs, liveJobs, mncJobs, remoteGigs] = await Promise.all([
+        AtsService.harvestAllAtsJobs().catch(e => { console.warn('[ATS] Scrape error:', e.message); return []; }),
+        LiveFeedService.fetchAllLiveFeeds().catch(e => { console.warn('[LiveFeed] Fetch error:', e.message); return []; }),
         Promise.resolve(MncService.getMncJobs()),
-        GigService.fetchAllGigs(profile as any)
+        GigService.fetchAllGigs(profile as any).catch(e => { console.warn('[Gig] Fetch error:', e.message); return []; })
       ]);
 
-      const rawJobs: Job[] = [...atsJobs, ...mncJobs];
+      const rawJobs: Job[] = [...liveJobs, ...atsJobs, ...mncJobs];
 
       // 2. Filter out jobs permanently marked as "Not Interested"
       const activeJobs = rawJobs.filter(j => !notInterestedIds.has(j.id));

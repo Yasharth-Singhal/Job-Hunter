@@ -36,6 +36,9 @@ jobsRouter.get('/', async (req, res) => {
     // Filter out not interested
     const notInterested = StoreService.getNotInterestedJobIds();
     const userNotes = StoreService.getJobNotes();
+    const userApps = StoreService.getApplicationsForUser(user);
+    const bookmarkedIds = new Set(userApps.filter(a => a.status === 'bookmarked' || a.status === 'discovered').map(a => a.jobId));
+    const willApplyIds = new Set(userApps.filter(a => a.status === 'will-apply').map(a => a.jobId));
 
     const visibleJobs = jobs
       .filter(j => !notInterested.has(j.id))
@@ -64,14 +67,100 @@ jobsRouter.get('/', async (req, res) => {
         };
       });
 
+    // Synthesize persistent entries for will-apply/bookmarked applications not currently in feed
+    for (const app of userApps) {
+      if ((app.status === 'will-apply' || app.status === 'bookmarked') && !visibleJobs.some(j => j.id === app.jobId)) {
+        const syntheticJob: any = {
+          id: app.jobId,
+          title: app.jobTitle,
+          company: app.company,
+          location: 'Saved / Direct Career Portal',
+          isRemote: true,
+          workplaceType: 'remote',
+          experienceLevel: 'all',
+          type: app.type || 'full-time',
+          source: 'direct',
+          directApplyUrl: app.directApplyUrl || '#',
+          descriptionSnippet: app.notes || 'Saved application in your tracker.',
+          fullDescription: app.notes || 'Saved application in your tracker.',
+          responsibilities: ['Continue application through direct portal link.'],
+          requirements: ['Refer to company portal for full role details.'],
+          salary: app.salary || 'Competitive',
+          benefits: ['Direct Application'],
+          postedAt: app.appliedDate || 'Previously saved',
+          matchScore: 90,
+          matchReasons: ['Explicitly saved by candidate'],
+          missingKeywords: [],
+          category: 'core-career',
+          isVerifiedDirect: true,
+          userNotes: userNotes[app.jobId] || app.notes || ''
+        };
+        visibleJobs.push(syntheticJob);
+      }
+    }
+
     // Rank jobs so highest match for THIS candidate comes first
     visibleJobs.sort((a, b) => b.matchScore - a.matchScore);
 
+    // Apply server-side query filters if provided
+    let filteredJobs = visibleJobs;
+    const subFilter = (req.query.subFilter as string || 'all').toLowerCase().trim();
+    const filter = (req.query.filter as string || 'all').toLowerCase().trim();
+    const search = (req.query.search as string || '').toLowerCase().trim();
+
+    if (subFilter === 'bookmarked') {
+      filteredJobs = filteredJobs.filter(j => bookmarkedIds.has(j.id));
+    } else if (subFilter === 'will-apply') {
+      filteredJobs = filteredJobs.filter(j => willApplyIds.has(j.id));
+    }
+
+    if (filter === 'remote') {
+      filteredJobs = filteredJobs.filter(j => j.isRemote || j.workplaceType === 'remote');
+    } else if (filter === 'hybrid') {
+      filteredJobs = filteredJobs.filter(j => j.workplaceType === 'hybrid');
+    } else if (filter === 'fresher') {
+      filteredJobs = filteredJobs.filter(j => j.experienceLevel === 'fresher');
+    } else if (filter === 'junior') {
+      filteredJobs = filteredJobs.filter(j => j.experienceLevel === 'junior');
+    } else if (filter === 'mid-senior') {
+      filteredJobs = filteredJobs.filter(j => j.experienceLevel === 'mid-senior');
+    }
+
+    if (search) {
+      filteredJobs = filteredJobs.filter(j =>
+        j.title.toLowerCase().includes(search) ||
+        j.company.toLowerCase().includes(search) ||
+        j.location.toLowerCase().includes(search) ||
+        (j.requirements && j.requirements.some((r: string) => r.toLowerCase().includes(search)))
+      );
+    }
+
+    // Server-side pagination
+    const totalJobs = filteredJobs.length;
+    let paginatedJobs = filteredJobs;
+    let page = 1;
+    let limit = totalJobs;
+    let totalPages = 1;
+
+    if (req.query.page || req.query.limit) {
+      page = Math.max(1, parseInt(req.query.page as string) || 1);
+      const limitParam = req.query.limit as string;
+      limit = limitParam === 'all' ? totalJobs : Math.max(1, parseInt(limitParam) || 20);
+      totalPages = Math.max(1, Math.ceil(totalJobs / limit));
+      if (page > totalPages && totalPages > 0) page = totalPages;
+      const startIndex = (page - 1) * limit;
+      paginatedJobs = filteredJobs.slice(startIndex, startIndex + limit);
+    }
+
     res.json({ 
       success: true, 
-      count: visibleJobs.length, 
+      page,
+      limit,
+      totalPages,
+      totalJobs,
+      count: paginatedJobs.length, 
       candidateName: activeProfile.name,
-      jobs: visibleJobs 
+      jobs: paginatedJobs 
     });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
@@ -105,7 +194,32 @@ jobsRouter.post('/refresh', async (req, res) => {
 
     jobs.sort((a, b) => b.matchScore - a.matchScore);
 
-    res.json({ success: true, result, count: jobs.length, jobs });
+    const totalJobs = jobs.length;
+    let paginatedJobs = jobs;
+    let page = 1;
+    let limit = totalJobs;
+    let totalPages = 1;
+
+    if (req.query.page || req.query.limit) {
+      page = Math.max(1, parseInt(req.query.page as string) || 1);
+      const limitParam = req.query.limit as string;
+      limit = limitParam === 'all' ? totalJobs : Math.max(1, parseInt(limitParam) || 20);
+      totalPages = Math.max(1, Math.ceil(totalJobs / limit));
+      if (page > totalPages && totalPages > 0) page = totalPages;
+      const startIndex = (page - 1) * limit;
+      paginatedJobs = jobs.slice(startIndex, startIndex + limit);
+    }
+
+    res.json({ 
+      success: true, 
+      result, 
+      page,
+      limit,
+      totalPages,
+      totalJobs,
+      count: paginatedJobs.length, 
+      jobs: paginatedJobs 
+    });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }
