@@ -99,7 +99,7 @@ profileRouter.post('/upload-resume', async (req, res) => {
     // If PDF base64 is provided, extract real text using pdf-parse
     if (base64 && typeof base64 === 'string') {
       try {
-        const base64Data = base64.replace(/^data:[^;]+;base64,/, '');
+        const base64Data = base64.replace(/^data:.*?;base64,/, '').trim();
         const pdfBuffer = Buffer.from(base64Data, 'base64');
         const parsed = await pdfParse(pdfBuffer);
         if (parsed.text && parsed.text.trim().length > 0) {
@@ -111,7 +111,10 @@ profileRouter.post('/upload-resume', async (req, res) => {
     }
 
     if (!cleanText || cleanText.trim().length === 0) {
-      return res.status(400).json({ success: false, error: 'Resume text content could not be extracted' });
+      return res.status(400).json({ 
+        success: false, 
+        error: 'Resume text content could not be extracted from this file. Please paste your resume text in the box below.' 
+      });
     }
 
     // 1. Physically persist the resume to disk in data/resumes/
@@ -123,18 +126,19 @@ profileRouter.post('/upload-resume', async (req, res) => {
       parsedData = ResumeParserService.parseRuleBased(cleanText);
     }
 
-    const finalProfileName = profileName || (fileName ? `${parsedData.name} - ${fileName.replace(/\.[^.]+$/, '')}` : `${parsedData.name} - Resume`);
-
     const user = getReqUser(req);
+    const candidateName = (parsedData.name && parsedData.name !== 'Candidate') ? parsedData.name : (user?.name || 'Candidate');
+    const finalProfileName = profileName || (fileName ? `${candidateName} - ${fileName.replace(/\.[^.]+$/, '')}` : `${candidateName} - Resume`);
+
     const newProfile = StoreService.createProfileForUser({
       profileName: finalProfileName,
       fileName: fileName || 'Uploaded_Resume.pdf',
       filePath: savedPath,
-      name: parsedData.name,
+      name: candidateName,
       email: parsedData.email || user?.email || '',
       phone: parsedData.phone || user?.phone || '',
       location: parsedData.location,
-      targetRoles: parsedData.targetRoles,
+      targetRoles: parsedData.targetRoles && parsedData.targetRoles.length > 0 ? parsedData.targetRoles : ['Software Engineer'],
       coreSkills: parsedData.coreSkills,
       extracurriculars: [],
       interests: parsedData.targetRoles,

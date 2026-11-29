@@ -668,10 +668,13 @@ export const App: React.FC = () => {
       {/* Onboarding / Upload New Resume Modal */}
       {onboardingOpen && (
         <OnboardingModal
+          currentUser={currentUser}
+          existingProfile={profile}
+          onClose={() => setOnboardingOpen(false)}
           onCompleted={(newProf) => {
             setProfile(newProf);
             setOnboardingOpen(false);
-            showToast(`Resume profile "${newProf.profileName}" saved!`);
+            showToast(`Resume profile "${newProf.profileName}" calibrated with ${newProf.coreSkills.length} verified skills!`);
             handleRefresh();
           }}
         />

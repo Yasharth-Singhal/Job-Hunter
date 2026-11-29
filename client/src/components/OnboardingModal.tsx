@@ -19,9 +19,17 @@ import { UserProfile } from '../types';
 
 interface OnboardingModalProps {
   onCompleted: (profile: UserProfile) => void;
+  currentUser?: any;
+  existingProfile?: UserProfile | null;
+  onClose?: () => void;
 }
 
-export const OnboardingModal: React.FC<OnboardingModalProps> = ({ onCompleted }) => {
+export const OnboardingModal: React.FC<OnboardingModalProps> = ({ 
+  onCompleted,
+  currentUser,
+  existingProfile,
+  onClose
+}) => {
   const [step, setStep] = useState<'upload' | 'review'>('upload');
   const [fileName, setFileName] = useState('');
   const [resumeText, setResumeText] = useState('');
@@ -29,32 +37,33 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ onCompleted })
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Form State for review
-  const [formData, setFormData] = useState<UserProfile>({
-    id: '',
-    profileName: '',
-    fileName: '',
-    filePath: '',
-    uploadedAt: '',
-    resumeText: '',
+  const [formData, setFormData] = useState<UserProfile>(() => ({
+    id: existingProfile?.id || '',
+    profileName: existingProfile?.profileName || '',
+    fileName: existingProfile?.fileName || '',
+    filePath: existingProfile?.filePath || '',
+    uploadedAt: existingProfile?.uploadedAt || '',
+    resumeText: existingProfile?.resumeText || '',
     isCompleted: false,
-    name: '',
-    email: '',
-    phone: '',
-    location: 'India (Open to Global Remote)',
-    targetRoles: [],
-    coreSkills: [],
-    extracurriculars: [],
-    interests: [],
-    minHourlyRate: 20,
-    githubUrl: '',
-    linkedinUrl: '',
-    portfolioUrl: '',
-    resumeSummary: '',
-    experienceLevel: 'Entry / Fresher',
+    name: existingProfile?.name || currentUser?.name || '',
+    email: existingProfile?.email || currentUser?.email || '',
+    phone: existingProfile?.phone || currentUser?.phone || '',
+    location: existingProfile?.location || 'India (Open to Global Remote)',
+    targetRoles: existingProfile?.targetRoles || [],
+    coreSkills: existingProfile?.coreSkills || [],
+    extracurriculars: existingProfile?.extracurriculars || [],
+    interests: existingProfile?.interests || [],
+    minHourlyRate: existingProfile?.minHourlyRate || 20,
+    githubUrl: existingProfile?.githubUrl || '',
+    linkedinUrl: existingProfile?.linkedinUrl || '',
+    portfolioUrl: existingProfile?.portfolioUrl || '',
+    resumeSummary: existingProfile?.resumeSummary || '',
+    experienceLevel: existingProfile?.experienceLevel || 'Entry / Fresher',
     dailyQuota: 10,
     preferredWorkplace: 'all',
-    preferredLocation: 'Nearby / Delhi-NCR'
-  });
+    preferredLocation: existingProfile?.location || 'Nearby / Delhi-NCR',
+    collegeName: existingProfile?.collegeName || currentUser?.collegeName || ''
+  }));
 
   const [roleInput, setRoleInput] = useState('');
   const [skillInput, setSkillInput] = useState('');
@@ -108,22 +117,24 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ onCompleted })
     setParsing(true);
     setErrorMsg(null);
     try {
+      const token = localStorage.getItem('jobhunter_auth_token');
       const res = await axios.post('/api/profile/upload-resume', {
         fileName: fName,
         text: text || '',
         base64: base64 || ''
+      }, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       if (res.data?.success && res.data?.profile) {
         setFormData(res.data.profile);
         setStep('review');
       } else {
-        setErrorMsg('Parsing failed. Please verify your resume details manually.');
-        setStep('review');
+        setErrorMsg(res.data?.error || 'Parsing failed. Please verify your resume details manually.');
       }
     } catch (err: any) {
       console.error('Parse error:', err);
-      // Fallback: advance to review so user is not stuck
-      setStep('review');
+      const errMsg = err.response?.data?.error || err.response?.data?.message || err.message || 'Error uploading file';
+      setErrorMsg(`Resume extraction failed (${errMsg}). Please paste your resume text below.`);
     } finally {
       setParsing(false);
     }
@@ -138,9 +149,12 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ onCompleted })
 
     setSaving(true);
     try {
+      const token = localStorage.getItem('jobhunter_auth_token');
       const res = await axios.put('/api/profile', {
         ...formData,
         isCompleted: true
+      }, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       if (res.data?.success && res.data?.profile) {
         onCompleted(res.data.profile);
