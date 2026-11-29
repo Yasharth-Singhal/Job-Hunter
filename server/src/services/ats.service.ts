@@ -79,30 +79,30 @@ function buildHiringIntel(companyName: string, roleTitle: string, domain: string
 
 export class AtsService {
   private static GREENHOUSE_COMPANIES = [
-    { name: 'Cloudflare', slug: 'cloudflare', domain: 'cloudflare.com', salary: '₹22 - 38 LPA ($115,000 - $160,000)' },
-    { name: 'Stripe', slug: 'stripe', domain: 'stripe.com', salary: '₹28 - 45 LPA ($130,000 - $185,000)' },
-    { name: 'Figma', slug: 'figma', domain: 'figma.com', salary: '₹26 - 42 LPA ($125,000 - $175,000)' },
-    { name: 'Canonical', slug: 'canonical', domain: 'canonical.com', salary: '₹18 - 32 LPA ($95,000 - $140,000)' },
-    { name: 'GitHub', slug: 'github', domain: 'github.com', salary: '₹25 - 40 LPA ($120,000 - $170,000)' },
-    { name: 'Datadog', slug: 'datadog', domain: 'datadoghq.com', salary: '₹24 - 38 LPA ($115,000 - $165,000)' },
+    { name: 'Cloudflare', slug: 'cloudflare', domain: 'cloudflare.com', salary: '₹22 - 38 LPA' },
+    { name: 'Stripe', slug: 'stripe', domain: 'stripe.com', salary: '₹28 - 45 LPA' },
+    { name: 'Figma', slug: 'figma', domain: 'figma.com', salary: '₹26 - 42 LPA' },
+    { name: 'Canonical', slug: 'canonical', domain: 'canonical.com', salary: '₹18 - 32 LPA' },
+    { name: 'GitHub', slug: 'github', domain: 'github.com', salary: '₹25 - 40 LPA' },
+    { name: 'Datadog', slug: 'datadog', domain: 'datadoghq.com', salary: '₹24 - 38 LPA' },
     { name: 'Postman', slug: 'postman', domain: 'postman.com', salary: '₹20 - 35 LPA' },
     { name: 'Razorpay', slug: 'razorpay', domain: 'razorpay.com', salary: '₹18 - 32 LPA' },
-    { name: 'MongoDB', slug: 'mongodb', domain: 'mongodb.com', salary: '₹22 - 36 LPA ($110,000 - $155,000)' },
-    { name: 'Docker', slug: 'docker', domain: 'docker.com', salary: '₹22 - 35 LPA ($110,000 - $150,000)' }
+    { name: 'MongoDB', slug: 'mongodb', domain: 'mongodb.com', salary: '₹22 - 36 LPA' },
+    { name: 'Docker', slug: 'docker', domain: 'docker.com', salary: '₹22 - 35 LPA' }
   ];
 
   private static LEVER_COMPANIES = [
-    { name: 'Netlify', slug: 'netlify', domain: 'netlify.com', salary: '₹22 - 36 LPA ($110,000 - $155,000)' },
-    { name: 'Palantir', slug: 'palantir', domain: 'palantir.com', salary: '₹26 - 44 LPA ($125,000 - $180,000)' },
-    { name: 'Webflow', slug: 'webflow', domain: 'webflow.com', salary: '₹20 - 34 LPA ($100,000 - $145,000)' },
-    { name: 'Affirm', slug: 'affirm', domain: 'affirm.com', salary: '₹22 - 38 LPA ($110,000 - $160,000)' }
+    { name: 'Netlify', slug: 'netlify', domain: 'netlify.com', salary: '₹22 - 36 LPA' },
+    { name: 'Palantir', slug: 'palantir', domain: 'palantir.com', salary: '₹26 - 44 LPA' },
+    { name: 'Webflow', slug: 'webflow', domain: 'webflow.com', salary: '₹20 - 34 LPA' },
+    { name: 'Affirm', slug: 'affirm', domain: 'affirm.com', salary: '₹22 - 38 LPA' }
   ];
 
   private static ASHBY_COMPANIES = [
-    { name: 'Ramp', slug: 'ramp', domain: 'ramp.com', salary: '₹28 - 45 LPA ($130,000 - $185,000)' },
-    { name: 'Retool', slug: 'retool', domain: 'retool.com', salary: '₹25 - 42 LPA ($120,000 - $175,000)' },
-    { name: 'Linear', slug: 'linear', domain: 'linear.app', salary: '₹30 - 48 LPA ($140,000 - $195,000)' },
-    { name: 'Monzo', slug: 'monzo', domain: 'monzo.com', salary: '₹22 - 36 LPA (£65,000 - £95,000)' }
+    { name: 'Ramp', slug: 'ramp', domain: 'ramp.com', salary: '₹28 - 45 LPA' },
+    { name: 'Retool', slug: 'retool', domain: 'retool.com', salary: '₹25 - 42 LPA' },
+    { name: 'Linear', slug: 'linear', domain: 'linear.app', salary: '₹30 - 48 LPA' },
+    { name: 'Monzo', slug: 'monzo', domain: 'monzo.com', salary: '₹22 - 36 LPA' }
   ];
 
   public static async fetchGreenhouseJobs(company: { name: string; slug: string; domain: string; salary: string }): Promise<Job[]> {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { 
   Briefcase, 
@@ -599,6 +599,39 @@ export const App: React.FC = () => {
     setGigsPage(1);
   }, [searchQuery, gigCategory, onlyMatchedGigs]);
 
+  // Dynamically derive quick filters tailored to the active candidate's domain
+  const candidateQuickFilters = useMemo(() => {
+    const filters: string[] = [];
+    if (profile?.targetRoles && profile.targetRoles.length > 0) {
+      profile.targetRoles.forEach(r => {
+        const clean = r.replace(/\b(intern|trainee|associate|engineer|developer|specialist|manager)\b/gi, '').trim();
+        if (clean && clean.length > 2 && !filters.includes(clean)) filters.push(clean);
+        if (/intern/i.test(r) && !filters.includes('Intern')) filters.push('Intern');
+      });
+    }
+
+    if (profile?.coreSkills && profile.coreSkills.length > 0) {
+      profile.coreSkills.slice(0, 5).forEach(s => {
+        if (!filters.includes(s)) filters.push(s);
+      });
+    }
+
+    if (filters.length < 4) {
+      const isBiz = (profile?.targetRoles || []).some(r => /mba|management|operation|business|marketing|sales|brand|finance|hr/i.test(r)) || /business|mba/i.test(profile?.collegeName || '');
+      if (isBiz) {
+        ['Operations', 'Marketing', 'Management', 'Strategy', 'Analytics', 'Business', 'Intern'].forEach(f => {
+          if (!filters.includes(f)) filters.push(f);
+        });
+      } else {
+        ['Frontend', 'Backend', 'Full Stack', 'Python', 'React', 'Cloud', 'Intern'].forEach(f => {
+          if (!filters.includes(f)) filters.push(f);
+        });
+      }
+    }
+
+    return filters.slice(0, 8);
+  }, [profile]);
+
   const totalJobsPages = Math.max(1, Math.ceil(filteredJobs.length / JOBS_PER_PAGE));
   const safeJobsPage = Math.min(jobsPage, totalJobsPages);
   const paginatedJobs = filteredJobs.slice((safeJobsPage - 1) * JOBS_PER_PAGE, safeJobsPage * JOBS_PER_PAGE);
@@ -924,18 +957,18 @@ export const App: React.FC = () => {
               {/* Quick Tech Stack & Role Pills */}
               <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-zinc-800/60">
                 <span className="text-[11px] text-zinc-500 font-mono pr-1">⚡ Quick Filter:</span>
-                {['React', 'Next.js', 'Node.js', 'TypeScript', 'Full Stack', 'Frontend', 'Python', 'AWS', 'Docker'].map((tech) => (
+                {candidateQuickFilters.map((term: string) => (
                   <button
-                    key={tech}
+                    key={term}
                     type="button"
-                    onClick={() => setSearchQuery(searchQuery === tech ? '' : tech)}
+                    onClick={() => setSearchQuery(searchQuery === term ? '' : term)}
                     className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors ${
-                      searchQuery === tech
+                      searchQuery === term
                         ? 'bg-emerald-500 text-zinc-950 font-bold'
                         : 'bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 border border-zinc-700/60'
                     }`}
                   >
-                    {tech}
+                    {term}
                   </button>
                 ))}
                 {searchQuery && (

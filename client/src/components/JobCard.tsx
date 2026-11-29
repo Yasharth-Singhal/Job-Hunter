@@ -49,6 +49,17 @@ interface JobCardProps {
   isApplied: boolean;
 }
 
+function cleanRupeeSalary(raw?: string): string {
+  if (!raw) return '';
+  // 1. Remove parenthetical USD or GBP: ($130,000 - $185,000) or (£65,000)
+  let s = raw.replace(/\s*\([^)]*[\$£€][^)]*\)/g, '');
+  // 2. Remove standalone $ amounts like $100k-$150k USD
+  s = s.replace(/[\$£€]\s*[\d,]+(?:\s*-\s*[\$£€]?\s*[\d,]+)?(?:\s*(?:k|usd|eur|gbp))?/gi, '');
+  s = s.trim();
+  if (!s || s === '•') return 'Competitive (₹ LPA)';
+  return s;
+}
+
 export const JobCard: React.FC<JobCardProps> = ({
   job,
   profile,
@@ -211,7 +222,7 @@ export const JobCard: React.FC<JobCardProps> = ({
                 {job.salary && (
                   <>
                     <span>•</span>
-                    <span className="font-mono text-emerald-400 font-bold">{job.salary}</span>
+                    <span className="font-mono text-emerald-400 font-bold">{cleanRupeeSalary(job.salary)}</span>
                   </>
                 )}
               </div>
@@ -422,7 +433,7 @@ export const JobCard: React.FC<JobCardProps> = ({
             </button>
           )}
 
-          {onOpenCodingSandbox && (
+          {onOpenCodingSandbox && /software|developer|engineer|frontend|backend|full stack|devops|sde|coding|tech/i.test(job.title) && (
             <button
               type="button"
               onClick={() => onOpenCodingSandbox(job)}
@@ -431,6 +442,15 @@ export const JobCard: React.FC<JobCardProps> = ({
             >
               💻 DSA Sandbox
             </button>
+          )}
+
+          {!/software|developer|engineer|frontend|backend|full stack|devops|sde|coding/i.test(job.title) && (
+            <span
+              className="text-[11px] px-2 py-0.5 rounded-md bg-zinc-950 text-indigo-300 border border-zinc-800"
+              title="Strategy & Case Study Prep"
+            >
+              📊 Case Prep
+            </span>
           )}
 
           {onOpenOutreachSequence && (

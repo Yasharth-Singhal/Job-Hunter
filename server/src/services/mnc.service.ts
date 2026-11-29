@@ -23,11 +23,11 @@ interface MncFeedTemplate {
 function buildMncHiringIntel(companyName: string, roleTitle: string, domain: string) {
   const clean = companyName.replace(/[^a-zA-Z0-9 ]/g, '').trim();
   return {
-    recruiterTitle: `${clean} Technical Recruiter / Talent Lead`,
+    recruiterTitle: `${clean} Talent Acquisition Lead`,
     recruiterEmailPattern: `talent@${domain} or careers@${domain}`,
     linkedinRecruiterUrl: `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`"Recruiter" OR "Talent Acquisition" ${clean}`)}`,
-    linkedinManagerUrl: `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`"Engineering Manager" OR "Software Manager" ${clean}`)}`,
-    connectionNote: `Hi! I saw the ${roleTitle} opening at ${clean}. As a full-stack developer with experience in React, TypeScript, and modern distributed systems, I would love to connect and follow your team's engineering work.`
+    linkedinManagerUrl: `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`"Hiring Manager" OR "Lead" ${clean}`)}`,
+    connectionNote: `Hi! I saw the ${roleTitle} opening at ${clean}. With my background in ${roleTitle} and dedicated focus on delivering impactful operational results, I would love to connect and follow your team's work.`
   };
 }
 
@@ -403,6 +403,143 @@ export class MncService {
           requirements: [
             'Strong core programming in JavaScript/TypeScript, Java/Node.js, and SQL.',
             'Passion for building end-to-end SaaS products.'
+          ]
+        }
+      ]
+    },
+    {
+      company: 'Amazon',
+      domain: 'amazon.jobs',
+      portalUrl: 'https://www.amazon.jobs/en/job_categories/operations-it-support-engineering',
+      salary: '₹14 - 24 LPA',
+      roles: [
+        {
+          title: 'Operations Management Trainee / Pathways Intern',
+          location: 'Delhi-NCR / Bengaluru / Hyderabad, India',
+          city: 'Delhi-NCR / Bengaluru',
+          workplaceType: 'hybrid',
+          experienceLevel: 'fresher',
+          department: 'Operations & Supply Chain',
+          url: 'https://www.amazon.jobs/en/jobs/pathways-ops',
+          type: 'full-time',
+          snippet: 'Lead operational excellence, process optimization, and fulfillment workflows across Amazon India networks.',
+          responsibilities: [
+            'Oversee daily logistics workflows, capacity planning, and shift management metrics.',
+            'Drive continuous improvement (Kaizen / Lean) to streamline delivery SLAs.',
+            'Collaborate with analytics and supply chain partners to forecast resource requirements.'
+          ],
+          requirements: [
+            'MBA / PGDM or Bachelor’s degree in Business Administration, Operations, or related field.',
+            'Strong proficiency in MS Excel, data-driven reporting, and operational problem solving.',
+            'Demonstrated leadership, adaptability, and cross-functional team communication.'
+          ]
+        },
+        {
+          title: 'Brand Specialist / Category Management Associate',
+          location: 'Bengaluru / Gurgaon, India / Remote',
+          city: 'Gurgaon',
+          workplaceType: 'hybrid',
+          experienceLevel: 'fresher',
+          department: 'Brand Management & Seller Services',
+          url: 'https://www.amazon.jobs/en/jobs/brand-specialist',
+          type: 'full-time',
+          snippet: 'Grow top national brands on Amazon marketplace through strategic marketing, catalog health, and campaign optimization.',
+          responsibilities: [
+            'Partner with brand managers to optimize digital presence, promotional events, and conversion funnels.',
+            'Analyze weekly sales trends, customer reviews, and marketplace competition.',
+            'Deliver executive presentations on brand performance and revenue milestones.'
+          ],
+          requirements: [
+            'MBA / PGDM in Marketing, General Management, or relevant experience.',
+            'Hands-on expertise in MS PowerPoint, MS Excel, and digital brand positioning.',
+            'Excellent presentation, client stakeholder management, and creative strategy skills.'
+          ]
+        }
+      ]
+    },
+    {
+      company: 'Deloitte',
+      domain: 'deloitte.com',
+      portalUrl: 'https://www2.deloitte.com/in/en/careers.html',
+      salary: '₹11 - 18 LPA',
+      roles: [
+        {
+          title: 'Management Trainee - Strategy & Operations Advisory',
+          location: 'Gurgaon / Noida / Mumbai / Bengaluru, India',
+          city: 'Gurgaon / Noida',
+          workplaceType: 'hybrid',
+          experienceLevel: 'fresher',
+          department: 'Strategy & Operations',
+          url: 'https://jobs2.deloitte.com/in/en',
+          type: 'full-time',
+          snippet: 'Advise leading enterprises on organizational restructuring, supply chain transformation, and growth strategies.',
+          responsibilities: [
+            'Conduct secondary market research, benchmark competitor operating models, and structure analytical models.',
+            'Synthesize findings into high-impact client decks using MS PowerPoint.',
+            'Support project leads during stakeholder workshops and management review meetings.'
+          ],
+          requirements: [
+            'MBA / PGDM in Operations, Marketing, General Management, or Strategy.',
+            'Strong business acumen, analytical mindset, and verbal communication.',
+            'Proficiency in MS Office Suite (Word, Excel, PowerPoint).'
+          ]
+        }
+      ]
+    },
+    {
+      company: 'Hindustan Unilever (HUL)',
+      domain: 'hul.co.in',
+      portalUrl: 'https://careers.unilever.com',
+      salary: '₹14 - 22 LPA',
+      roles: [
+        {
+          title: 'Brand Management & Marketing Operations Trainee',
+          location: 'Mumbai / Delhi-NCR, India',
+          city: 'Mumbai / Delhi-NCR',
+          workplaceType: 'hybrid',
+          experienceLevel: 'fresher',
+          department: 'Marketing & Brand Strategy',
+          url: 'https://careers.unilever.com/india',
+          type: 'full-time',
+          snippet: 'Shape brand narratives and consumer engagement strategies for household consumer brands across South Asia.',
+          responsibilities: [
+            'Coordinate multi-channel advertising campaigns, packaging revisions, and retailer activations.',
+            'Track consumer feedback, retail distribution metrics, and campaign ROI.',
+            'Draft creative briefs in alignment with global brand guidelines.'
+          ],
+          requirements: [
+            'MBA in Marketing / Communications or General Management.',
+            'Creative flair, content creation awareness, and structured presentation skills.',
+            'Ability to adapt quickly in fast-paced retail consumer environments.'
+          ]
+        }
+      ]
+    },
+    {
+      company: 'Flipkart',
+      domain: 'flipkartcareers.com',
+      portalUrl: 'https://www.flipkartcareers.com',
+      salary: '₹12 - 20 LPA',
+      roles: [
+        {
+          title: 'Operations & Supply Chain Management Trainee',
+          location: 'Bengaluru / Gurgaon, India',
+          city: 'Gurgaon',
+          workplaceType: 'hybrid',
+          experienceLevel: 'fresher',
+          department: 'Supply Chain Operations',
+          url: 'https://www.flipkartcareers.com',
+          type: 'full-time',
+          snippet: 'Drive warehouse operations, inventory planning, and last-mile delivery efficiency across Tier 1 and Tier 2 cities.',
+          responsibilities: [
+            'Monitor day-to-day dispatch metrics, vendor SLAs, and inventory audits.',
+            'Identify workflow bottlenecks and pilot automation in fulfillment centers.',
+            'Prepare weekly KPI reports for senior operations leadership.'
+          ],
+          requirements: [
+            'MBA / PGDM in Operations, Supply Chain, or Business Management.',
+            'Solid analytical abilities with MS Excel (VLOOKUP, Pivot Tables) and PowerPoint.',
+            'Proactive problem-solver with strong adaptability.'
           ]
         }
       ]

@@ -127,7 +127,7 @@ export class LiveFeedService {
             `Participate in architecture reviews and sprint planning.`
           ],
           requirements: tags.length > 0 ? tags.map((t: string) => `Hands-on experience with ${t}`) : ['Strong foundation in computer science and modern frameworks.'],
-          salary: item.salary && item.salary.trim() ? item.salary : '₹20 - 45 LPA ($40k-$90k USD)',
+          salary: '₹20 - 45 LPA',
           benefits: ['100% Remote', 'Flexible Hours', 'Home Office Budget'],
           postedAt: item.publication_date ? new Date(item.publication_date).toLocaleDateString() : 'Recently posted',
           matchScore: 0,

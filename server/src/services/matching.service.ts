@@ -4,75 +4,134 @@ import { HrAuditService } from './hrAudit.service.js';
 
 export class MatchingService {
   public static scoreJobLocally(job: Job, profile: ResumeProfile): { score: number; reasons: string[]; missing: string[] } {
-    let score = 55;
+    let score = 25;
     const reasons: string[] = [];
     const missing: string[] = [];
 
+    const jobTitle = job.title.toLowerCase();
     const jobText = (job.title + ' ' + (job.descriptionSnippet || '') + ' ' + (job.department || '')).toLowerCase();
 
-    // 1. Target Role Matching
-    const roleMatched = profile.targetRoles.some((role: string) => {
-      const parts = role.toLowerCase().split(/[\s/()]+/).filter((p: string) => p.length > 2);
-      return parts.some((part: string) => jobText.includes(part));
-    });
-    if (roleMatched) {
-      score += 18;
-      reasons.push('Title aligns with your target career track');
+    // 1. Identify Candidate and Job Domain
+    const isBusinessCandidate = (profile.targetRoles || []).some(r => /mba|management|operation|business|marketing|sales|brand|finance|hr|consulting|strategy/i.test(r)) || /business|mba/i.test(profile.collegeName || '');
+    const isTechCandidate = (profile.targetRoles || []).some(r => /software|developer|engineer|frontend|backend|full stack|devops|data scientist|ai|ml|vlsi|coder/i.test(r));
+
+    const isSoftwareJob = /software engineer|software developer|frontend|backend|full stack|devops|sde|web developer|systems engineer|cloud engineer|embedded engineer|firmware|hardware/i.test(jobTitle);
+    const isBusinessJob = /operation|business|marketing|sales|brand|strategy|finance|hr|human resources|management|trainee|analyst|supply chain|consulting|coordinator|executive/i.test(jobTitle);
+
+    // Domain matching & penalty
+    if (isBusinessCandidate && !isTechCandidate) {
+      if (isSoftwareJob) {
+        score -= 40;
+        reasons.push('Domain mismatch: Technical engineering role');
+      } else if (isBusinessJob) {
+        score += 25;
+        reasons.push('Domain match: Business & Operations track');
+      }
+    } else if (isTechCandidate && !isBusinessCandidate) {
+      if (isBusinessJob && !/product manager|technical program/i.test(jobTitle)) {
+        score -= 25;
+        reasons.push('Domain mismatch: Non-technical role');
+      } else if (isSoftwareJob) {
+        score += 25;
+        reasons.push('Domain match: Core Software & Engineering track');
+      }
     }
 
-    // Experience Tier Calibration based on candidate's profile
+    // 2. Experience Level & Seniority Calibration
     const expStr = (profile.experienceLevel || '').toLowerCase();
-    const isSeniorJob = /senior|sr\.|lead|principal|staff|architect|director|vp|head of/i.test(job.title);
-    const isJuniorJob = /junior|jr\.|associate|entry|intern|graduate|sde 1|sde i|software engineer 1|developer 1|frontend developer|full stack engineer/i.test(job.title);
+    const isFresherCandidate = expStr.includes('entry') || expStr.includes('fresher') || expStr.includes('0-1') || (profile.targetRoles || []).some(r => /intern|trainee|fresher|graduate/i.test(r));
+    const isJuniorCandidate = expStr.includes('junior') || expStr.includes('1-2');
+    const isSeniorCandidate = expStr.includes('senior') || expStr.includes('5+');
 
-    if (expStr.includes('junior') || expStr.includes('1-2') || expStr.includes('fresher') || expStr.includes('0-1')) {
-      if (isJuniorJob) {
-        score += 12;
-        reasons.push('Ideal experience match for Junior / SDE-1 level');
+    const isSeniorJob = /manager|director|vp|head of|lead|principal|staff|architect|senior|sr\.|5\+|6\+|8\+/i.test(jobTitle);
+    const isFresherJob = /intern|internship|trainee|fresher|graduate|early career|entry level|associate|junior|jr\.|0-1/i.test(jobTitle);
+
+    if (isFresherCandidate) {
+      if (isFresherJob && !isSeniorJob) {
+        score += 26;
+        reasons.push('Ideal fit for Fresher / Intern / Trainee level');
       } else if (isSeniorJob) {
-        score -= 8;
-        reasons.push('High seniority role (Requires 5+ years)');
+        score -= 35;
+        reasons.push('Seniority mismatch: Requires 5+ years / Managerial experience');
       }
-    } else if (expStr.includes('senior') || expStr.includes('5+')) {
+    } else if (isJuniorCandidate) {
+      if (isFresherJob || /junior|associate|sde 1|analyst/i.test(jobTitle)) {
+        score += 15;
+        reasons.push('Good match for Junior / Associate level');
+      } else if (isSeniorJob) {
+        score -= 15;
+        reasons.push('Requires higher seniority than your 1-2 yrs profile');
+      }
+    } else if (isSeniorCandidate) {
       if (isSeniorJob) {
-        score += 14;
-        reasons.push('Aligned with your Senior / Lead background');
+        score += 25;
+        reasons.push('Aligned with your Senior / Leadership background');
+      } else if (isFresherJob) {
+        score -= 20;
+        reasons.push('Entry-level opening below your seniority');
       }
     }
 
-    // 2. Core Skills Matching
+    // 3. Target Role Alignment
+    let roleMatched = false;
+    for (const role of (profile.targetRoles || [])) {
+      const rLower = role.toLowerCase().trim();
+      const cleanWord = rLower.replace(/\b(intern|trainee|associate|manager|lead|engineer|developer)\b/gi, '').trim();
+
+      if (rLower.length > 2 && jobTitle.includes(rLower)) {
+        score += 30;
+        roleMatched = true;
+        reasons.push(`Direct match for your target role: ${role}`);
+        break;
+      } else if (cleanWord.length > 2 && jobTitle.includes(cleanWord)) {
+        score += 20;
+        roleMatched = true;
+        reasons.push(`High alignment with ${cleanWord}`);
+        break;
+      }
+    }
+
+    if (!roleMatched && (profile.targetRoles || []).length > 0) {
+      const anyPart = (profile.targetRoles || []).some(r => {
+        const parts = r.toLowerCase().split(/[\s/()]+/).filter(p => p.length > 3);
+        return parts.some(p => jobText.includes(p));
+      });
+      if (anyPart) {
+        score += 10;
+        reasons.push('Keyword overlap with target track');
+      }
+    }
+
+    // 4. Core Skills Matching
     let matchedSkillsCount = 0;
-    for (const skill of profile.coreSkills) {
-      if (jobText.includes(skill.toLowerCase())) {
+    for (const skill of (profile.coreSkills || [])) {
+      if (skill.length > 1 && jobText.includes(skill.toLowerCase())) {
         matchedSkillsCount++;
       }
     }
 
     if (matchedSkillsCount > 0) {
-      const skillBonus = Math.min(22, matchedSkillsCount * 6);
+      const skillBonus = Math.min(20, matchedSkillsCount * 5);
       score += skillBonus;
-      reasons.push(`Direct tech stack overlap (${matchedSkillsCount} key skills found)`);
+      reasons.push(`Direct skill overlap (${matchedSkillsCount} skills found)`);
     }
 
-    // 3. Remote / Location Preferences
+    // 5. Remote / Regional Preferences
     if (job.isRemote) {
-      score += 10;
+      score += 8;
       reasons.push('100% Remote friendly');
     } else if (job.location.toLowerCase().includes('delhi') || job.location.toLowerCase().includes('noida') || job.location.toLowerCase().includes('india')) {
-      score += 6;
+      score += 5;
       reasons.push('Location matches regional preferred hub');
     }
 
-    // 4. Source credibility
-    if (job.source === 'greenhouse' || job.source === 'lever' || job.source === 'ashby') {
+    // 6. Verified Source credibility
+    if (job.source === 'greenhouse' || job.source === 'lever' || job.source === 'ashby' || job.source === 'mnc') {
       score += 4;
-      reasons.push('Direct official ATS listing (Verified)');
-    } else if (job.source === 'mnc') {
-      score += 4;
-      reasons.push('Official MNC Career Portal');
+      reasons.push('Direct official verified listing');
     }
 
-    const finalScore = Math.min(98, Math.max(60, score));
+    const finalScore = Math.min(98, Math.max(20, score));
 
     return {
       score: finalScore,
