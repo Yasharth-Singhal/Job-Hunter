@@ -124,32 +124,55 @@ Do not include backticks, markdown, or commentary.`;
   public static async scoreAndRankJobs(jobs: Job[], profile: ResumeProfile): Promise<Job[]> {
     const apiKey = process.env.GEMINI_API_KEY;
 
-    const scoredJobs = await Promise.all(
-      jobs.map(async (job) => {
-        let result: { score: number; reasons: string[]; missing?: string[] };
+    // Fast first pass: Score all jobs locally (instant, zero memory overhead)
+    const preScored = jobs.map(job => {
+      const local = this.scoreJobLocally(job, profile);
+      const hrAudit = HrAuditService.generateHrAudit(job, profile);
+      return {
+        ...job,
+        matchScore: local.score,
+        matchReasons: local.reasons,
+        missingKeywords: hrAudit.criticalKeywordsToAdd,
+        hrAudit
+      };
+    });
+
+    // Sort descending so the most relevant openings come first
+    preScored.sort((a, b) => b.matchScore - a.matchScore);
+
+    // Calibrate top 8 highest-potential jobs with Gemini AI (throttled to avoid RAM spikes on 512MB container)
+    const topCount = Math.min(8, preScored.length);
+    const topCandidates = preScored.slice(0, topCount);
+    const remaining = preScored.slice(topCount);
+
+    const enrichedTop = await Promise.all(
+      topCandidates.map(async (job) => {
+        let finalScore = job.matchScore;
+        let finalReasons = job.matchReasons;
+
         if (apiKey && apiKey.trim() !== '') {
-          result = await this.scoreWithGemini(job, profile, apiKey);
-        } else {
-          result = this.scoreJobLocally(job, profile);
+          try {
+            const geminiRes = await this.scoreWithGemini(job, profile, apiKey);
+            finalScore = geminiRes.score;
+            finalReasons = geminiRes.reasons;
+          } catch {
+            // Keep rule-based match on error/timeout
+          }
         }
 
-        // Attach HR Resume Audit & Interview Helper
-        const hrAudit = HrAuditService.generateHrAudit(job, profile);
         const interviewPrep = HrAuditService.generateInterviewHelper(job, profile);
 
         return {
           ...job,
-          matchScore: result.score,
-          matchReasons: result.reasons,
-          missingKeywords: hrAudit.criticalKeywordsToAdd,
-          hrAudit,
+          matchScore: finalScore,
+          matchReasons: finalReasons,
           interviewPrep
         };
       })
     );
 
-    // Sort descending by match score
-    scoredJobs.sort((a, b) => b.matchScore - a.matchScore);
-    return scoredJobs;
+    const allScored = [...enrichedTop, ...remaining];
+    allScored.sort((a, b) => b.matchScore - a.matchScore);
+    return allScored;
   }
 }
