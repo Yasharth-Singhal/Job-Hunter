@@ -346,6 +346,7 @@ export interface UserAccount {
   name: string;
   collegeName: string;
   phone?: string;
+  role?: 'admin' | 'candidate';
   telegramChatId?: string;
   telegramUsername?: string;
   createdAt: string;

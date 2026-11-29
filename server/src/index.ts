@@ -20,6 +20,7 @@ import { AutomationService } from './services/automation.service.js';
 import { TelegramBotService } from './services/telegramBot.service.js';
 import { AuthService } from './services/auth.service.js';
 import { connectDB } from './db/connection.js';
+import { syncStorageToMongo, loadUsersFromMongo } from './db/migrate.js';
 
 dotenv.config();
 
@@ -78,6 +79,9 @@ app.listen(Number(PORT), '0.0.0.0', async () => {
   console.log(`⚡ CareerHunter Server listening on port ${PORT}`);
   // Connect to MongoDB Atlas
   await connectDB();
+  // Sync local data to MongoDB and load MongoDB Atlas users into memory
+  await syncStorageToMongo();
+  await loadUsersFromMongo();
   // Initialize Auth defaults
   AuthService.ensureInitialized();
   // Initialize daily cron scheduler

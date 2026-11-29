@@ -1,5 +1,9 @@
 import fs from 'fs';
 import path from 'path';
+import { isDbConnected } from '../db/connection.js';
+import { UserModel } from '../db/models/User.model.js';
+import { ProfileModel } from '../db/models/Profile.model.js';
+import { ApplicationModel } from '../db/models/Application.model.js';
 import { 
   ResumeProfile, 
   TrackedApplication, 
@@ -406,10 +410,10 @@ export class StoreService {
         email: user.email,
         phone: user.phone || '',
         location: 'India / Remote',
-        targetRoles: ['Software Engineer', 'Full Stack Developer'],
-        coreSkills: ['JavaScript', 'React.js', 'Node.js', 'SQL'],
+        targetRoles: ['Software Engineer'],
+        coreSkills: [],
         extracurriculars: [],
-        interests: ['Software Engineering'],
+        interests: [],
         minHourlyRate: 20,
         githubUrl: '',
         linkedinUrl: '',
@@ -472,6 +476,41 @@ export class StoreService {
       data.activeProfileId = newProfile.id;
     }
     this.saveData();
+
+    if (isDbConnected()) {
+      ProfileModel.findOneAndUpdate(
+        { profileName: newProfile.profileName, ownerId: user.id },
+        {
+          ownerId: user.id,
+          ownerEmail: user.email.toLowerCase(),
+          profileName: newProfile.profileName,
+          fileName: newProfile.fileName,
+          filePath: newProfile.filePath,
+          name: newProfile.name,
+          email: newProfile.email,
+          phone: newProfile.phone,
+          location: newProfile.location,
+          targetRoles: newProfile.targetRoles,
+          coreSkills: newProfile.coreSkills,
+          extracurriculars: newProfile.extracurriculars,
+          interests: newProfile.interests,
+          minHourlyRate: newProfile.minHourlyRate,
+          monthlyEarningGoal: newProfile.monthlyEarningGoal,
+          currentMonthlyEarnings: newProfile.currentMonthlyEarnings,
+          githubUrl: newProfile.githubUrl,
+          linkedinUrl: newProfile.linkedinUrl,
+          portfolioUrl: newProfile.portfolioUrl,
+          resumeSummary: newProfile.resumeSummary,
+          resumeText: newProfile.resumeText,
+          experienceLevel: newProfile.experienceLevel,
+          preferredWorkplace: newProfile.preferredWorkplace,
+          preferredLocation: newProfile.preferredLocation,
+          collegeName: newProfile.collegeName
+        },
+        { upsert: true, returnDocument: 'after' }
+      ).catch(e => console.error('[MongoDB Profile Sync Error]:', e.message));
+    }
+
     return newProfile;
   }
 
@@ -486,6 +525,15 @@ export class StoreService {
     if (index !== -1) {
       data.profiles[index] = { ...data.profiles[index], ...updates, ownerId: user.id, ownerEmail: user.email.toLowerCase() };
       this.saveData();
+
+      if (isDbConnected()) {
+        ProfileModel.findOneAndUpdate(
+          { ownerId: user.id, profileName: data.profiles[index].profileName },
+          { ...updates, ownerId: user.id, ownerEmail: user.email.toLowerCase() },
+          { returnDocument: 'after' }
+        ).catch(e => console.error('[MongoDB Profile Update Error]:', e.message));
+      }
+
       return data.profiles[index];
     }
     return active;
@@ -495,8 +543,8 @@ export class StoreService {
     if (!user) return false;
     const userProfiles = this.getProfilesForUser(user);
     if (userProfiles.length <= 1) return false;
-    const ownsTarget = userProfiles.some(p => p.id === profileId);
-    if (!ownsTarget) return false;
+    const target = userProfiles.find(p => p.id === profileId);
+    if (!target) return false;
 
     const data = this.readData();
     data.profiles = data.profiles.filter(p => p.id !== profileId);
@@ -506,6 +554,12 @@ export class StoreService {
       data.userActiveProfileMap[user.id] = remaining[0].id;
     }
     this.saveData();
+
+    if (isDbConnected()) {
+      ProfileModel.deleteOne({ ownerId: user.id, profileName: target.profileName })
+        .catch(e => console.error('[MongoDB Profile Delete Error]:', e.message));
+    }
+
     return true;
   }
 
@@ -559,6 +613,28 @@ export class StoreService {
     };
     data.applications.unshift(newApp);
     this.saveData();
+
+    if (isDbConnected() && user) {
+      ApplicationModel.findOneAndUpdate(
+        { ownerId, jobId: app.jobId },
+        {
+          ownerId,
+          ownerEmail,
+          jobId: app.jobId,
+          jobTitle: app.jobTitle,
+          company: app.company,
+          directApplyUrl: app.directApplyUrl || '#',
+          status: app.status || 'will-apply',
+          appliedDate: app.appliedDate || new Date().toISOString(),
+          type: app.type || 'full-time',
+          salary: app.salary || '',
+          notes: app.notes || '',
+          coldEmailSent: !!app.coldEmailSent
+        },
+        { upsert: true, returnDocument: 'after' }
+      ).catch(e => console.error('[MongoDB Application Sync Error]:', e.message));
+    }
+
     return newApp;
   }
 
@@ -589,6 +665,12 @@ export class StoreService {
     if (user && target.ownerId && target.ownerId !== user.id) return false;
     data.applications = data.applications.filter(a => a.id !== id);
     this.saveData();
+
+    if (isDbConnected() && target.ownerId && target.jobId) {
+      ApplicationModel.deleteOne({ ownerId: target.ownerId, jobId: target.jobId })
+        .catch(e => console.error('[MongoDB Application Delete Error]:', e.message));
+    }
+
     return true;
   }
 
@@ -768,6 +850,26 @@ export class StoreService {
       data.users.push(user);
     }
     this.saveData();
+
+    if (isDbConnected()) {
+      const isOwner = user.email.toLowerCase() === 'yashsinghal6244@gmail.com';
+      UserModel.findOneAndUpdate(
+        { email: user.email.toLowerCase() },
+        {
+          email: user.email.toLowerCase(),
+          passwordHash: user.passwordHash,
+          name: user.name,
+          collegeName: user.collegeName || '',
+          phone: user.phone || '',
+          role: isOwner ? 'admin' : (user.role || 'candidate'),
+          telegramChatId: user.telegramChatId || '',
+          telegramUsername: user.telegramUsername || '',
+          lastLoginAt: user.lastLoginAt ? new Date(user.lastLoginAt) : new Date()
+        },
+        { upsert: true, returnDocument: 'after' }
+      ).catch(e => console.error('[MongoDB User Sync Error]:', e.message));
+    }
+
     return user;
   }
 
@@ -778,6 +880,15 @@ export class StoreService {
     if (index === -1) return null;
     data.users[index] = { ...data.users[index], ...updates };
     this.saveData();
+
+    if (isDbConnected() && data.users[index]) {
+      UserModel.findOneAndUpdate(
+        { email: data.users[index].email.toLowerCase() },
+        { ...updates },
+        { returnDocument: 'after' }
+      ).catch(e => console.error('[MongoDB User Update Error]:', e.message));
+    }
+
     return data.users[index];
   }
 }

@@ -50,6 +50,7 @@ export class AuthService {
       userId: user.id,
       email: user.email,
       name: user.name,
+      role: user.role || (user.email.toLowerCase() === DEFAULT_EMAIL ? 'admin' : 'candidate'),
       exp: Date.now() + 30 * 24 * 60 * 60 * 1000 // 30 days
     };
     const jsonStr = JSON.stringify(payload);
@@ -94,13 +95,15 @@ export class AuthService {
       throw new Error('Password must be at least 6 characters long.');
     }
 
+    const isOwner = cleanEmail === DEFAULT_EMAIL;
     const newUser: UserAccount = {
       id: 'user_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
       email: cleanEmail,
       passwordHash: this.hashPassword(data.password),
       name: data.name.trim() || 'Candidate',
-      collegeName: data.collegeName?.trim() || 'ABES Engineering College (ABESEC), Ghaziabad',
+      collegeName: data.collegeName?.trim() || '',
       phone: data.phone?.trim() || '',
+      role: isOwner ? 'admin' : 'candidate',
       createdAt: new Date().toISOString(),
       lastLoginAt: new Date().toISOString()
     };
@@ -116,17 +119,17 @@ export class AuthService {
       email: newUser.email,
       phone: newUser.phone || '',
       location: 'India / Remote',
-      targetRoles: ['Software Engineer', 'Full Stack Developer'],
-      coreSkills: ['JavaScript', 'React.js', 'Node.js', 'SQL'],
+      targetRoles: ['Software Engineer'],
+      coreSkills: [],
       extracurriculars: [],
-      interests: ['Software Engineering'],
+      interests: [],
       minHourlyRate: 20,
       githubUrl: '',
       linkedinUrl: '',
       portfolioUrl: '',
-      resumeSummary: `Candidate profile for ${newUser.name} (${newUser.collegeName}). Upload your resume PDF to calibrate ATS scores.`,
+      resumeSummary: `Candidate profile for ${newUser.name}. Upload your resume PDF to automatically extract skills and calibrate match scores.`,
       resumeText: '',
-      experienceLevel: 'Junior (1-2 yrs)',
+      experienceLevel: 'Entry / Fresher',
       preferredWorkplace: 'all',
       preferredLocation: 'all',
       collegeName: newUser.collegeName

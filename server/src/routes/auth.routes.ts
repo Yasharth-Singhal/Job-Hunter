@@ -13,7 +13,8 @@ authRouter.post('/register', (req, res) => {
     const result = AuthService.register({ email, password, name, collegeName, phone });
     // Remove passwordHash before returning
     const { passwordHash, ...safeUser } = result.user;
-    return res.status(201).json({ user: safeUser, token: result.token });
+    const role = result.user.role || (result.user.email.toLowerCase() === 'yashsinghal6244@gmail.com' ? 'admin' : 'candidate');
+    return res.status(201).json({ user: { ...safeUser, role }, token: result.token });
   } catch (err: any) {
     return res.status(400).json({ error: err.message });
   }
@@ -28,7 +29,8 @@ authRouter.post('/login', (req, res) => {
     }
     const result = AuthService.login(email, password);
     const { passwordHash, ...safeUser } = result.user;
-    return res.json({ user: safeUser, token: result.token });
+    const role = result.user.role || (result.user.email.toLowerCase() === 'yashsinghal6244@gmail.com' ? 'admin' : 'candidate');
+    return res.json({ user: { ...safeUser, role }, token: result.token });
   } catch (err: any) {
     return res.status(401).json({ error: err.message });
   }
@@ -46,7 +48,8 @@ authRouter.get('/me', (req, res) => {
     return res.status(401).json({ error: 'Token is expired or invalid.' });
   }
   const { passwordHash, ...safeUser } = user;
-  return res.json({ user: safeUser });
+  const role = user.role || (user.email.toLowerCase() === 'yashsinghal6244@gmail.com' ? 'admin' : 'candidate');
+  return res.json({ user: { ...safeUser, role } });
 });
 
 // Bind Telegram Chat ID
