@@ -125,7 +125,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           className="p-4 rounded-xl bg-zinc-900/90 border border-zinc-800 hover:border-zinc-700 cursor-pointer transition-all hover:-translate-y-0.5 group"
         >
           <div className="flex items-center justify-between text-zinc-400 mb-2">
-            <span className="text-xs font-medium">Scraped Portals</span>
+            <span className="text-xs font-medium">Verified Opportunities</span>
             <Briefcase className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" />
           </div>
           <div className="text-2xl font-bold text-white tracking-tight">{jobs.length.toLocaleString()}</div>

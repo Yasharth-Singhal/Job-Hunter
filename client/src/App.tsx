@@ -268,6 +268,25 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleDeleteProfile = async (profileId: string) => {
+    if (profiles.length <= 1) {
+      showToast('You must keep at least one active profile.');
+      return;
+    }
+    try {
+      const res = await axios.delete(`/api/profile/${profileId}`);
+      if (res.data?.success) {
+        setProfile(res.data.profile);
+        setProfiles(res.data.profiles);
+        showToast('Profile deleted successfully.');
+        const jobsRes = await axios.get('/api/jobs');
+        if (jobsRes.data?.jobs) setJobs(jobsRes.data.jobs);
+      }
+    } catch (err: any) {
+      showToast(err.response?.data?.error || 'Failed to delete profile');
+    }
+  };
+
   // NOT INTERESTED: Permanently hides job across refreshes
   const handleNotInterested = async (jobId: string) => {
     setJobs(jobs.filter(j => j.id !== jobId));
@@ -728,6 +747,7 @@ export const App: React.FC = () => {
         onOpenProfile={() => setProfileOpen(true)}
         onOpenNewResumeUpload={() => setOnboardingOpen(true)}
         onSelectProfile={handleSelectProfile}
+        onDeleteProfile={handleDeleteProfile}
         onOpenAutomation={() => setAutomationOpen(true)}
         onOpenCompanyDossier={() => setSelectedCompanyForDossier('Google')}
         onOpenResumeVersions={() => setResumeVersionsOpen(true)}

@@ -19,7 +19,8 @@ import {
   Wrench,
   Calculator,
   FileSignature,
-  Send
+  Send,
+  Trash2
 } from 'lucide-react';
 import { AutomationSettings, ResumeProfile, UserAccount } from '../types';
 
@@ -37,6 +38,7 @@ interface NavbarProps {
   onOpenProfile: () => void;
   onOpenNewResumeUpload: () => void;
   onSelectProfile: (profileId: string) => void;
+  onDeleteProfile?: (profileId: string) => void;
   onOpenAutomation: () => void;
   onOpenCompanyDossier: () => void;
   onOpenResumeVersions: () => void;
@@ -64,6 +66,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenProfile,
   onOpenNewResumeUpload,
   onSelectProfile,
+  onDeleteProfile,
   onOpenCompanyDossier,
   onOpenResumeVersions,
   onOpenInvoices,
@@ -133,21 +136,42 @@ export const Navbar: React.FC<NavbarProps> = ({
                   {profiles.map((p) => {
                     const isActive = p.id === profile?.id;
                     return (
-                      <button
+                      <div
                         key={p.id}
-                        onClick={() => {
-                          onSelectProfile(p.id);
-                          setProfileDropdownOpen(false);
-                        }}
-                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs text-left transition-all ${
+                        className={`w-full flex items-center justify-between rounded-lg transition-all group ${
                           isActive
                             ? 'bg-zinc-800 text-white font-medium'
                             : 'text-zinc-400 hover:text-white hover:bg-zinc-800/50'
                         }`}
                       >
-                        <span className="truncate">{p.profileName}</span>
-                        {isActive && <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSelectProfile(p.id);
+                            setProfileDropdownOpen(false);
+                          }}
+                          className="flex-1 flex items-center justify-between px-2.5 py-1.5 text-xs text-left truncate"
+                        >
+                          <span className="truncate">{p.profileName}</span>
+                          {isActive && <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 ml-1.5" />}
+                        </button>
+
+                        {!isActive && onDeleteProfile && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (window.confirm(`Delete profile "${p.profileName}"?`)) {
+                                onDeleteProfile(p.id);
+                              }
+                            }}
+                            className="p-1.5 text-zinc-500 hover:text-red-400 opacity-60 hover:opacity-100 transition-opacity mr-1"
+                            title="Delete profile"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     );
                   })}
                 </div>

@@ -111,7 +111,7 @@ export class AtsService {
       const res = await axios.get<{ jobs: GreenhouseJob[] }>(url, { timeout: 6000 });
       const rawJobs = res.data?.jobs || [];
 
-      return rawJobs.map((j) => {
+      return rawJobs.slice(0, 15).map((j) => {
         const loc = j.location?.name || 'Remote / Hybrid';
         const isRemote = loc.toLowerCase().includes('remote') || loc.toLowerCase().includes('anywhere');
         const workplaceType = detectWorkplaceType(loc);
@@ -172,7 +172,7 @@ export class AtsService {
       const res = await axios.get<LeverPosting[]>(url, { timeout: 6000 });
       const rawJobs = Array.isArray(res.data) ? res.data : [];
 
-      return rawJobs.map((p) => {
+      return rawJobs.slice(0, 15).map((p) => {
         const loc = p.categories?.location || 'Remote';
         const isRemote = loc.toLowerCase().includes('remote') || loc.toLowerCase().includes('anywhere');
         const workplaceType = detectWorkplaceType(loc);
@@ -231,7 +231,7 @@ export class AtsService {
       const res = await axios.get<{ jobs?: AshbyJob[]; jobPostings?: AshbyJob[] }>(url, { timeout: 6000 });
       const rawJobs = res.data?.jobPostings || res.data?.jobs || [];
 
-      return rawJobs.map((j) => {
+      return rawJobs.slice(0, 15).map((j) => {
         const loc = j.location || 'Remote';
         const isRemote = loc.toLowerCase().includes('remote') || loc.toLowerCase().includes('anywhere');
         const workplaceType = detectWorkplaceType(loc);
