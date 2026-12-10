@@ -1,4 +1,5 @@
 import { Job, WorkplaceType, ExperienceTier } from '../types.js';
+import { calibrateSalaryByExperience } from '../utils/jobCalibration.js';
 
 interface MncFeedTemplate {
   company: string;
@@ -543,6 +544,131 @@ export class MncService {
           ]
         }
       ]
+    },
+    {
+      company: 'Paytm',
+      domain: 'paytm.com',
+      portalUrl: 'https://paytm.com/careers',
+      salary: '₹8 - 15 LPA',
+      roles: [
+        {
+          title: 'Software Engineer - Full Stack (React / Node.js)',
+          location: 'Noida, Sector 126, Uttar Pradesh / Delhi-NCR',
+          city: 'Noida / Delhi-NCR',
+          workplaceType: 'hybrid',
+          experienceLevel: 'junior',
+          department: 'Payments & Merchant Tech',
+          url: 'https://paytm.com/careers',
+          type: 'full-time',
+          snippet: 'Build high-throughput merchant dashboards and payment checkout experiences in Noida.',
+          responsibilities: [
+            'Develop responsive React/Next.js frontend interfaces and Node.js APIs.',
+            'Collaborate with product and payment gateway teams in Noida NCR.'
+          ],
+          requirements: [
+            '1-2 years experience in React, TypeScript, Node.js, and REST APIs.',
+            'Strong debugging and SQL/MongoDB fundamentals.'
+          ]
+        }
+      ]
+    },
+    {
+      company: 'HCLTech',
+      domain: 'hcltech.com',
+      portalUrl: 'https://www.hcltech.com/careers',
+      salary: '₹4.5 - 8.5 LPA',
+      roles: [
+        {
+          title: 'Graduate Engineer Trainee / Junior Software Developer',
+          location: 'Noida / Greater Noida / Lucknow, India',
+          city: 'Noida / Greater Noida',
+          workplaceType: 'hybrid',
+          experienceLevel: 'fresher',
+          department: 'Digital & Cloud Engineering',
+          url: 'https://www.hcltech.com/careers',
+          type: 'full-time',
+          snippet: 'Kickstart your software engineering career at HCLTech Noida campus with enterprise cloud and web training.',
+          responsibilities: [
+            'Assist in developing and testing web applications and enterprise microservices.',
+            'Collaborate with senior architects across Noida engineering squads.'
+          ],
+          requirements: [
+            'B.Tech / M.Tech / MCA fresher or 0-1 yrs experience in JavaScript, Python, or Java.',
+            'Good analytical and communication skills.'
+          ]
+        }
+      ]
+    },
+    {
+      company: 'Zomato',
+      domain: 'zomato.com',
+      portalUrl: 'https://www.zomato.com/careers',
+      salary: '₹10 - 16 LPA',
+      roles: [
+        {
+          title: 'Software Development Engineer I (Frontend / Full Stack)',
+          location: 'Gurugram / Gurgaon, Delhi-NCR, India',
+          city: 'Gurgaon / Delhi-NCR',
+          workplaceType: 'onsite',
+          experienceLevel: 'junior',
+          department: 'Consumer & Restaurant Tech',
+          url: 'https://www.zomato.com/careers',
+          type: 'full-time',
+          snippet: 'Ship consumer-facing web & mobile-web experiences for millions of daily food orders from Gurugram HQ.',
+          responsibilities: [
+            'Optimize React/Next.js storefront performance and real-time order tracking.',
+            'Build scalable Node.js / Go backend integrations.'
+          ],
+          requirements: [
+            '0-2 years experience with React, JavaScript/TypeScript, and modern web APIs.',
+            'Strong product ownership mindset.'
+          ]
+        },
+        {
+          title: 'Operations & Growth Associate (Management Trainee)',
+          location: 'Gurugram / Noida, Delhi-NCR, India',
+          city: 'Gurgaon / Noida',
+          workplaceType: 'onsite',
+          experienceLevel: 'fresher',
+          department: 'City Operations & Growth',
+          url: 'https://www.zomato.com/careers',
+          type: 'full-time',
+          snippet: 'Drive restaurant partner onboarding, city logistics SLAs, and regional growth campaigns in Delhi-NCR.',
+          responsibilities: [
+            'Analyze city-level delivery metrics using MS Excel and operational dashboards.',
+            'Coordinate with restaurant partners and fleet leads.'
+          ],
+          requirements: [
+            'BBA / MBA / Graduate fresher with strong MS Excel, presentation, and analytical skills.'
+          ]
+        }
+      ]
+    },
+    {
+      company: 'Adobe',
+      domain: 'adobe.com',
+      portalUrl: 'https://careers.adobe.com',
+      salary: '₹12 - 18 LPA',
+      roles: [
+        {
+          title: 'Member of Technical Staff - 1 (Junior Full Stack)',
+          location: 'Noida, Sector 132 / Bengaluru, India',
+          city: 'Noida / Bengaluru',
+          workplaceType: 'hybrid',
+          experienceLevel: 'junior',
+          department: 'Creative Cloud Web',
+          url: 'https://careers.adobe.com/us/en/search-results?keywords=Noida',
+          type: 'full-time',
+          snippet: 'Engineer next-gen Creative Cloud web tools and collaborative UI components at Adobe Noida.',
+          responsibilities: [
+            'Build high-performance TypeScript/React web components and backend services.',
+            'Ensure accessibility, unit test coverage, and smooth user workflows.'
+          ],
+          requirements: [
+            '0-2 years experience in TypeScript, React, Node.js, and data structures.'
+          ]
+        }
+      ]
     }
   ];
 
@@ -569,7 +695,7 @@ export class MncService {
           fullDescription: `### Career Opportunity at ${mnc.company}\n${role.snippet}\n\nJoin our world-class engineering team to work on projects that impact millions of users across the globe. We provide an environment where your engineering curiosity and initiative are supported with immense scale and mentorship.`,
           responsibilities: role.responsibilities,
           requirements: role.requirements,
-          salary: mnc.salary,
+          salary: calibrateSalaryByExperience(role.title, role.experienceLevel, mnc.salary),
           department: role.department,
           benefits: [
             'Comprehensive Health & Family Insurance',

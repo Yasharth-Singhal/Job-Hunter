@@ -218,6 +218,11 @@ export const JobCard: React.FC<JobCardProps> = ({
                 <span className="flex items-center gap-1 text-zinc-400">
                   <MapPin className="w-3.5 h-3.5" />
                   {job.location}
+                  {(job as any).proximityLabel && (
+                    <span className="ml-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                      {(job as any).proximityLabel}
+                    </span>
+                  )}
                 </span>
                 {job.salary && (
                   <>

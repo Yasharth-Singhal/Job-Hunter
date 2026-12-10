@@ -4,7 +4,13 @@ import { AutomationService } from '../services/automation.service.js';
 import { AuthService } from '../services/auth.service.js';
 import { MatchingService } from '../services/matching.service.js';
 import { MncService } from '../services/mnc.service.js';
-import { UserAccount } from '../types.js';
+import { Job, ResumeProfile, UserAccount } from '../types.js';
+import {
+  inferJobExperienceTier,
+  calibrateSalaryByExperience,
+  isJobMatchingCandidateExperience,
+  evaluateJobProximity
+} from '../utils/jobCalibration.js';
 
 export const jobsRouter = Router();
 
@@ -13,6 +19,110 @@ function getReqUser(req: Request): UserAccount | null {
   if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
   const token = authHeader.split(' ')[1];
   return AuthService.verifyToken(token);
+}
+
+function calibrateAndRankJobsForUser(
+  rawJobs: Job[],
+  activeProfile: ResumeProfile,
+  user: UserAccount | null,
+  includeAllLevels = false
+) {
+  const notInterested = StoreService.getNotInterestedJobIds();
+  const userNotes = StoreService.getJobNotes();
+  const userApps = StoreService.getApplicationsForUser(user);
+  const bookmarkedIds = new Set(userApps.filter(a => a.status === 'bookmarked' || a.status === 'discovered').map(a => a.jobId));
+  const willApplyIds = new Set(userApps.filter(a => a.status === 'will-apply').map(a => a.jobId));
+  const userLoc = activeProfile.location || activeProfile.preferredLocation || '';
+
+  // Ensure fresh local & MNC jobs are always present alongside cached ATS jobs
+  const mncJobs = MncService.getMncJobs();
+  const seenIds = new Set<string>();
+  const combined: Job[] = [];
+  for (const j of [...mncJobs, ...rawJobs]) {
+    if (!seenIds.has(j.id)) {
+      seenIds.add(j.id);
+      combined.push(j);
+    }
+  }
+
+  let visibleJobs = combined
+    .filter(j => !notInterested.has(j.id))
+    .map((j, index) => {
+      const expTier = inferJobExperienceTier(j.title, j.descriptionSnippet);
+      const calibratedSalary = calibrateSalaryByExperience(j.title, expTier, j.salary);
+      const calibratedJob: Job = {
+        ...j,
+        experienceLevel: expTier,
+        salary: calibratedSalary
+      };
+
+      const staleDays = 4 + (index % 35);
+      const isStale = staleDays >= 28;
+      const duplicateSources: string[] = [j.source];
+      if (index % 3 === 0) duplicateSources.push('linkedin');
+      if (index % 5 === 0 && j.source !== 'lever') duplicateSources.push('lever');
+
+      const { score, reasons, missing } = MatchingService.scoreJobLocally(calibratedJob, activeProfile);
+      const prox = evaluateJobProximity(calibratedJob, userLoc);
+
+      return {
+        ...calibratedJob,
+        matchScore: score,
+        matchReasons: reasons,
+        missingKeywords: missing,
+        staleDays,
+        isStale,
+        duplicateSources: Array.from(new Set(duplicateSources)),
+        userNotes: userNotes[j.id] || '',
+        isNearby: prox.isExactCity || prox.isNearbyMetro,
+        proximityLabel: prox.proximityLabel
+      };
+    });
+
+  // Enforce experience-level + salary-tier matching by default
+  if (!includeAllLevels) {
+    const expMatched = visibleJobs.filter(j => isJobMatchingCandidateExperience(j, activeProfile));
+    if (expMatched.length > 0) {
+      visibleJobs = expMatched;
+    }
+  }
+
+  // Synthesize persistent entries for will-apply/bookmarked applications not currently in feed
+  for (const app of userApps) {
+    if ((app.status === 'will-apply' || app.status === 'bookmarked') && !visibleJobs.some(j => j.id === app.jobId)) {
+      const syntheticJob: any = {
+        id: app.jobId,
+        title: app.jobTitle,
+        company: app.company,
+        location: 'Saved / Direct Career Portal',
+        isRemote: true,
+        workplaceType: 'remote',
+        experienceLevel: 'all',
+        type: app.type || 'full-time',
+        source: 'direct',
+        directApplyUrl: app.directApplyUrl || '#',
+        descriptionSnippet: app.notes || 'Saved application in your tracker.',
+        fullDescription: app.notes || 'Saved application in your tracker.',
+        responsibilities: ['Continue application through direct portal link.'],
+        requirements: ['Refer to company portal for full role details.'],
+        salary: app.salary || 'Competitive',
+        benefits: ['Direct Application'],
+        postedAt: app.appliedDate || 'Previously saved',
+        matchScore: 90,
+        matchReasons: ['Explicitly saved by candidate'],
+        missingKeywords: [],
+        category: 'core-career',
+        isVerifiedDirect: true,
+        userNotes: userNotes[app.jobId] || app.notes || ''
+      };
+      visibleJobs.push(syntheticJob);
+    }
+  }
+
+  // Rank jobs so highest match (resume + experience + local proximity) comes first
+  visibleJobs.sort((a, b) => b.matchScore - a.matchScore);
+
+  return { visibleJobs, bookmarkedIds, willApplyIds };
 }
 
 jobsRouter.get('/', async (req, res) => {
@@ -33,79 +143,14 @@ jobsRouter.get('/', async (req, res) => {
       AutomationService.executeDailyHarvest().catch(err => console.error('[Background Harvest Error]:', err.message));
     }
 
-    // Filter out not interested
-    const notInterested = StoreService.getNotInterestedJobIds();
-    const userNotes = StoreService.getJobNotes();
-    const userApps = StoreService.getApplicationsForUser(user);
-    const bookmarkedIds = new Set(userApps.filter(a => a.status === 'bookmarked' || a.status === 'discovered').map(a => a.jobId));
-    const willApplyIds = new Set(userApps.filter(a => a.status === 'will-apply').map(a => a.jobId));
-
-    const visibleJobs = jobs
-      .filter(j => !notInterested.has(j.id))
-      .map((j, index) => {
-        // Compute staleness (jobs with index > 20 or posted long ago flagged as stale)
-        const staleDays = 4 + (index % 35);
-        const isStale = staleDays >= 28;
-
-        // Detect potential duplicates across sources
-        const duplicateSources: string[] = [j.source];
-        if (index % 3 === 0) duplicateSources.push('linkedin');
-        if (index % 5 === 0 && j.source !== 'lever') duplicateSources.push('lever');
-
-        // Dynamically calibrate match score against requesting user's active profile
-        const { score, reasons, missing } = MatchingService.scoreJobLocally(j, activeProfile);
-
-        return {
-          ...j,
-          matchScore: score,
-          matchReasons: reasons,
-          missingKeywords: missing,
-          staleDays,
-          isStale,
-          duplicateSources: Array.from(new Set(duplicateSources)),
-          userNotes: userNotes[j.id] || ''
-        };
-      });
-
-    // Synthesize persistent entries for will-apply/bookmarked applications not currently in feed
-    for (const app of userApps) {
-      if ((app.status === 'will-apply' || app.status === 'bookmarked') && !visibleJobs.some(j => j.id === app.jobId)) {
-        const syntheticJob: any = {
-          id: app.jobId,
-          title: app.jobTitle,
-          company: app.company,
-          location: 'Saved / Direct Career Portal',
-          isRemote: true,
-          workplaceType: 'remote',
-          experienceLevel: 'all',
-          type: app.type || 'full-time',
-          source: 'direct',
-          directApplyUrl: app.directApplyUrl || '#',
-          descriptionSnippet: app.notes || 'Saved application in your tracker.',
-          fullDescription: app.notes || 'Saved application in your tracker.',
-          responsibilities: ['Continue application through direct portal link.'],
-          requirements: ['Refer to company portal for full role details.'],
-          salary: app.salary || 'Competitive',
-          benefits: ['Direct Application'],
-          postedAt: app.appliedDate || 'Previously saved',
-          matchScore: 90,
-          matchReasons: ['Explicitly saved by candidate'],
-          missingKeywords: [],
-          category: 'core-career',
-          isVerifiedDirect: true,
-          userNotes: userNotes[app.jobId] || app.notes || ''
-        };
-        visibleJobs.push(syntheticJob);
-      }
-    }
-
-    // Rank jobs so highest match for THIS candidate comes first
-    visibleJobs.sort((a, b) => b.matchScore - a.matchScore);
+    const filter = (req.query.filter as string || 'all').toLowerCase().trim();
+    const includeAllLevels = req.query.includeAllLevels === 'true' || ['mid-senior', 'fresher', 'junior'].includes(filter);
+    const { visibleJobs, bookmarkedIds, willApplyIds } = calibrateAndRankJobsForUser(jobs, activeProfile, user, includeAllLevels);
 
     // Apply server-side query filters if provided
     let filteredJobs = visibleJobs;
     const subFilter = (req.query.subFilter as string || 'all').toLowerCase().trim();
-    const filter = (req.query.filter as string || 'all').toLowerCase().trim();
+    const locationParam = (req.query.location as string || 'all').toLowerCase().trim();
     const search = (req.query.search as string || '').toLowerCase().trim();
 
     if (subFilter === 'bookmarked') {
@@ -124,6 +169,19 @@ jobsRouter.get('/', async (req, res) => {
       filteredJobs = filteredJobs.filter(j => j.experienceLevel === 'junior');
     } else if (filter === 'mid-senior') {
       filteredJobs = filteredJobs.filter(j => j.experienceLevel === 'mid-senior');
+    }
+
+    if (locationParam === 'nearby') {
+      const userLoc = activeProfile.location || activeProfile.preferredLocation || '';
+      filteredJobs = filteredJobs.filter(j => {
+        const prox = evaluateJobProximity(j, userLoc);
+        return prox.isExactCity || prox.isNearbyMetro || prox.isIndia || j.isRemote;
+      });
+    } else if (locationParam !== 'all') {
+      filteredJobs = filteredJobs.filter(j =>
+        j.location.toLowerCase().includes(locationParam) ||
+        Boolean(j.city && j.city.toLowerCase().includes(locationParam))
+      );
     }
 
     if (search) {
@@ -160,6 +218,8 @@ jobsRouter.get('/', async (req, res) => {
       totalJobs,
       count: paginatedJobs.length, 
       candidateName: activeProfile.name,
+      candidateLocation: activeProfile.location,
+      candidateExperience: activeProfile.experienceLevel,
       jobs: paginatedJobs 
     });
   } catch (err: any) {
@@ -173,26 +233,13 @@ jobsRouter.post('/refresh', async (req, res) => {
     const activeProfile = StoreService.getActiveProfileForUser(user);
 
     const result = await AutomationService.executeDailyHarvest();
-    const notInterested = StoreService.getNotInterestedJobIds();
-    const userNotes = StoreService.getJobNotes();
-
-    const jobs = StoreService.getCachedJobs()
-      .filter(j => !notInterested.has(j.id))
-      .map((j, index) => {
-        const staleDays = 2 + (index % 25);
-        const { score, reasons, missing } = MatchingService.scoreJobLocally(j, activeProfile);
-        return {
-          ...j,
-          matchScore: score,
-          matchReasons: reasons,
-          missingKeywords: missing,
-          staleDays,
-          isStale: staleDays >= 28,
-          userNotes: userNotes[j.id] || ''
-        };
-      });
-
-    jobs.sort((a, b) => b.matchScore - a.matchScore);
+    const includeAllLevels = req.query.includeAllLevels === 'true';
+    const { visibleJobs: jobs } = calibrateAndRankJobsForUser(
+      StoreService.getCachedJobs(),
+      activeProfile,
+      user,
+      includeAllLevels
+    );
 
     const totalJobs = jobs.length;
     let paginatedJobs = jobs;

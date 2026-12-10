@@ -74,7 +74,7 @@ export const App: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLocation, setSelectedLocation] = useState<string>('all');
   const [selectedWorkplace, setSelectedWorkplace] = useState<string>('all');
-  const [selectedExperience, setSelectedExperience] = useState<string>('all');
+  const [selectedExperience, setSelectedExperience] = useState<string>('matched');
   const [minScore, setMinScore] = useState(50);
   const [selectedSource, setSelectedSource] = useState<string>('all');
 
@@ -572,22 +572,44 @@ export const App: React.FC = () => {
 
     let matchesExperience = true;
     if (selectedExperience === 'fresher') {
-      matchesExperience = job.experienceLevel === 'fresher' || /fresher|intern|entry|0-1|associate|graduate/i.test(job.title + ' ' + (job.descriptionSnippet || ''));
+      matchesExperience = job.experienceLevel === 'fresher' || /fresher|intern|entry|0-1|associate|graduate|trainee/i.test(job.title + ' ' + (job.descriptionSnippet || ''));
     } else if (selectedExperience === 'junior') {
       matchesExperience = job.experienceLevel === 'junior' || /junior|jr\.|sde 1|sde-1|1-2|1-3|software engineer 1|frontend developer|full stack/i.test(job.title + ' ' + (job.descriptionSnippet || ''));
     } else if (selectedExperience === 'mid-senior') {
       matchesExperience = job.experienceLevel === 'mid-senior' || /senior|sr\.|lead|principal|staff|3\+|5\+/i.test(job.title + ' ' + (job.descriptionSnippet || ''));
-    } else if (selectedExperience !== 'all') {
-      matchesExperience = job.experienceLevel === selectedExperience;
+    } else if (selectedExperience === 'matched' && profile?.experienceLevel) {
+      const pExp = profile.experienceLevel.toLowerCase();
+      if (pExp.includes('entry') || pExp.includes('fresher') || pExp.includes('junior') || pExp.includes('1-2')) {
+        matchesExperience = job.experienceLevel !== 'mid-senior';
+      }
     }
 
     let matchesLocation = true;
     if (selectedLocation === 'nearby') {
-      const userLoc = (profile?.location || 'delhi').toLowerCase();
-      matchesLocation = job.location.toLowerCase().includes('delhi') || 
-                        job.location.toLowerCase().includes('noida') || 
-                        job.location.toLowerCase().includes('gurgaon') || 
-                        job.location.toLowerCase().includes('remote');
+      const userLoc = (profile?.location || profile?.preferredLocation || '').toLowerCase();
+      const jobLoc = `${job.location || ''} ${job.city || ''}`.toLowerCase();
+      const clusters: Record<string, string[]> = {
+        'delhi-ncr': ['delhi', 'noida', 'greater noida', 'ghaziabad', 'gurgaon', 'gurugram', 'faridabad', 'ncr'],
+        'bengaluru': ['bengaluru', 'bangalore', 'mysuru', 'karnataka'],
+        'mumbai-pune': ['mumbai', 'navi mumbai', 'thane', 'pune', 'maharashtra'],
+        'hyderabad': ['hyderabad', 'secunderabad', 'telangana'],
+        'chennai': ['chennai', 'coimbatore', 'tamil nadu'],
+        'kolkata': ['kolkata', 'west bengal'],
+        'jaipur': ['jaipur', 'rajasthan'],
+        'ahmedabad': ['ahmedabad', 'gandhinagar', 'surat', 'gujarat'],
+        'chandigarh': ['chandigarh', 'mohali', 'panchkula', 'punjab']
+      };
+      const stopWords = new Set(['india', 'remote', 'open', 'global', 'hybrid', 'onsite', 'to']);
+      const userTokens = userLoc.split(/[,/|()\-\s]+/).map(t => t.trim()).filter(t => t.length > 2 && !stopWords.has(t));
+      const nearbyTerms = new Set<string>(userTokens);
+      Object.values(clusters).forEach(cities => {
+        if (userTokens.some(tok => cities.some(c => c.includes(tok) || tok.includes(c)))) {
+          cities.forEach(c => nearbyTerms.add(c));
+        }
+      });
+      matchesLocation = (job as any).isNearby ||
+        Array.from(nearbyTerms).some(term => jobLoc.includes(term)) ||
+        jobLoc.includes('india');
     } else if (selectedLocation !== 'all') {
       matchesLocation = job.location.toLowerCase().includes(selectedLocation.toLowerCase()) ||
                         Boolean(job.city && job.city.toLowerCase().includes(selectedLocation.toLowerCase()));
@@ -925,12 +947,14 @@ export const App: React.FC = () => {
                   className="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-300 focus:outline-none focus:border-zinc-600"
                   title="Job Location"
                 >
-                  <option value="all">📍 All Locations</option>
-                  <option value="nearby">📍 Nearby (Delhi-NCR / Noida / Gurgaon)</option>
+                  <option value="all">📍 All Locations (Local First)</option>
+                  <option value="nearby">📍 Nearby ({profile?.location || 'Your Current City'})</option>
+                  <option value="Noida">📍 Noida / Delhi-NCR</option>
                   <option value="Bengaluru">📍 Bengaluru / Karnataka</option>
                   <option value="Hyderabad">📍 Hyderabad / Telangana</option>
                   <option value="Pune">📍 Pune / Maharashtra</option>
                   <option value="Mumbai">📍 Mumbai / Maharashtra</option>
+                  <option value="Chennai">📍 Chennai / Tamil Nadu</option>
                   <option value="Remote">🌍 100% Remote Anywhere</option>
                 </select>
 
@@ -950,14 +974,29 @@ export const App: React.FC = () => {
                 {/* Experience Tier Mode */}
                 <select
                   value={selectedExperience}
-                  onChange={(e) => setSelectedExperience(e.target.value)}
+                  onChange={async (e) => {
+                    const val = e.target.value;
+                    setSelectedExperience(val);
+                    if (val === 'all' || val === 'mid-senior') {
+                      try {
+                        const res = await axios.get(`/api/jobs?includeAllLevels=true`);
+                        if (res.data?.jobs) setJobs(res.data.jobs);
+                      } catch {}
+                    } else if (val === 'matched') {
+                      try {
+                        const res = await axios.get(`/api/jobs`);
+                        if (res.data?.jobs) setJobs(res.data.jobs);
+                      } catch {}
+                    }
+                  }}
                   className="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-300 focus:outline-none focus:border-zinc-600"
                   title="Experience Level"
                 >
-                  <option value="all">🎯 All Experience Levels</option>
+                  <option value="matched">🎯 Matched ({profile?.experienceLevel || 'Your Level'})</option>
                   <option value="fresher">🎓 Fresher / Early Career (0-1 yrs)</option>
                   <option value="junior">💼 Junior (1-3 yrs)</option>
                   <option value="mid-senior">🚀 Mid-Senior (3+ yrs)</option>
+                  <option value="all">🌐 All Experience Levels (20+ LPA included)</option>
                 </select>
 
                 {/* Save Smart Alert Button */}
@@ -977,6 +1016,17 @@ export const App: React.FC = () => {
               {/* Quick Tech Stack & Role Pills */}
               <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-zinc-800/60">
                 <span className="text-[11px] text-zinc-500 font-mono pr-1">⚡ Quick Filter:</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedLocation(selectedLocation === 'nearby' ? 'all' : 'nearby')}
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors ${
+                    selectedLocation === 'nearby'
+                      ? 'bg-sky-500 text-zinc-950 font-bold'
+                      : 'bg-sky-950/50 hover:bg-sky-900/60 text-sky-300 border border-sky-700/50'
+                  }`}
+                >
+                  📍 Nearby ({profile?.location?.split(',')[0] || 'My City'})
+                </button>
                 {candidateQuickFilters.map((term: string) => (
                   <button
                     key={term}

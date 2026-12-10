@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { Job, ResumeProfile } from '../types.js';
 import { HrAuditService } from './hrAudit.service.js';
+import { evaluateJobProximity } from '../utils/jobCalibration.js';
 
 export class MatchingService {
   public static scoreJobLocally(job: Job, profile: ResumeProfile): { score: number; reasons: string[]; missing: string[] } {
@@ -116,13 +117,25 @@ export class MatchingService {
       reasons.push(`Direct skill overlap (${matchedSkillsCount} skills found)`);
     }
 
-    // 5. Remote / Regional Preferences
-    if (job.isRemote) {
-      score += 8;
+    // 5. Location Proximity & Remote Preferences (Based on User's Current Location)
+    const userLoc = profile.location || profile.preferredLocation || '';
+    const prox = evaluateJobProximity(job, userLoc);
+
+    if (prox.isExactCity) {
+      score += 20;
+      reasons.push(`Local match: Directly in your area (${userLoc})`);
+    } else if (prox.isNearbyMetro) {
+      score += 16;
+      reasons.push(`Nearby metro hub to ${userLoc}`);
+    } else if (prox.isIndia) {
+      score += 10;
+      reasons.push('India regional opening');
+    } else if (job.isRemote) {
+      score += 6;
       reasons.push('100% Remote friendly');
-    } else if (job.location.toLowerCase().includes('delhi') || job.location.toLowerCase().includes('noida') || job.location.toLowerCase().includes('india')) {
-      score += 5;
-      reasons.push('Location matches regional preferred hub');
+    } else if (prox.isForeignOnsite) {
+      score -= 25;
+      reasons.push('Outside your region (Foreign onsite)');
     }
 
     // 6. Verified Source credibility

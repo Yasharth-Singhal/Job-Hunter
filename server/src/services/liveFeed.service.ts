@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { Job, WorkplaceType, ExperienceTier } from '../types.js';
+import { inferJobExperienceTier, calibrateSalaryByExperience } from '../utils/jobCalibration.js';
 
 function detectWorkplaceType(locStr: string, isRemoteFlag?: boolean): WorkplaceType {
   if (isRemoteFlag) return 'remote';
@@ -10,14 +11,7 @@ function detectWorkplaceType(locStr: string, isRemoteFlag?: boolean): WorkplaceT
 }
 
 function detectExperienceTier(titleStr: string, descStr?: string): ExperienceTier {
-  const t = (titleStr + ' ' + (descStr || '')).toLowerCase();
-  if (t.includes('intern') || t.includes('graduate') || t.includes('entry') || t.includes('fresher') || t.includes('trainee') || t.includes('associate')) {
-    return 'fresher';
-  }
-  if (t.includes('senior') || t.includes('lead') || t.includes('principal') || t.includes('architect') || t.includes('staff')) {
-    return 'mid-senior';
-  }
-  return 'junior';
+  return inferJobExperienceTier(titleStr, descStr);
 }
 
 function buildIntel(companyName: string, roleTitle: string, domain?: string) {
@@ -73,7 +67,7 @@ export class LiveFeedService {
             `Ensure system reliability, test coverage, and documentation standards.`
           ],
           requirements: tags.length > 0 ? tags.map((t: string) => `Proficiency in ${t}`) : ['Relevant engineering background or practical experience.'],
-          salary: isRemote ? '₹18 - 36 LPA' : 'Competitive / Industry Standard',
+          salary: calibrateSalaryByExperience(title, detectExperienceTier(title, item.description)),
           benefits: ['Remote Work Options', 'Health & Wellness', 'Learning Stipend'],
           postedAt: item.created_at ? new Date(item.created_at * 1000).toLocaleDateString() : 'Recently posted',
           matchScore: 0,
@@ -127,7 +121,7 @@ export class LiveFeedService {
             `Participate in architecture reviews and sprint planning.`
           ],
           requirements: tags.length > 0 ? tags.map((t: string) => `Hands-on experience with ${t}`) : ['Strong foundation in computer science and modern frameworks.'],
-          salary: '₹20 - 45 LPA',
+          salary: calibrateSalaryByExperience(title, detectExperienceTier(title, item.description)),
           benefits: ['100% Remote', 'Flexible Hours', 'Home Office Budget'],
           postedAt: item.publication_date ? new Date(item.publication_date).toLocaleDateString() : 'Recently posted',
           matchScore: 0,
@@ -179,7 +173,7 @@ export class LiveFeedService {
             `Troubleshoot issues across staging and production environments.`
           ],
           requirements: ['Degree in Engineering/CS or equivalent industry experience.'],
-          salary: item.annualSalaryMin ? `₹${Math.round(item.annualSalaryMin / 100000)} - ${Math.round((item.annualSalaryMax || item.annualSalaryMin * 1.5) / 100000)} LPA` : '₹15 - 32 LPA',
+          salary: calibrateSalaryByExperience(title, detectExperienceTier(title, item.jobExcerpt)),
           benefits: ['Remote First', 'Annual Bonus', 'Health Insurance'],
           postedAt: item.pubDate ? new Date(item.pubDate).toLocaleDateString() : 'Recently posted',
           matchScore: 0,

@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { Job, WorkplaceType, ExperienceTier } from '../types.js';
+import { inferJobExperienceTier, calibrateSalaryByExperience } from '../utils/jobCalibration.js';
 
 interface GreenhouseJob {
   id: number;
@@ -44,14 +45,7 @@ function detectWorkplaceType(locStr: string): WorkplaceType {
 }
 
 function detectExperienceTier(titleStr: string, descStr?: string): ExperienceTier {
-  const t = (titleStr + ' ' + (descStr || '')).toLowerCase();
-  if (t.includes('intern') || t.includes('graduate') || t.includes('entry') || t.includes('fresher') || t.includes('associate')) {
-    return 'fresher';
-  }
-  if (t.includes('senior') || t.includes('lead') || t.includes('principal') || t.includes('architect') || t.includes('staff')) {
-    return 'mid-senior';
-  }
-  return 'junior';
+  return inferJobExperienceTier(titleStr, descStr);
 }
 
 function extractCity(locStr: string): string {
@@ -145,7 +139,7 @@ export class AtsService {
             `Familiarity with Git version control, CI/CD pipelines, and responsive design systems.`,
             `Strong communication skills and willingness to proactively solve technical bottlenecks.`
           ],
-          salary: company.salary,
+          salary: calibrateSalaryByExperience(j.title, expTier, company.salary),
           department: j.departments?.[0]?.name || 'Engineering',
           benefits: [
             `Comprehensive Health, Vision & Dental Coverage`,
@@ -204,7 +198,7 @@ export class AtsService {
             `Solid fundamentals in asynchronous programming, REST APIs, and relational or document databases.`,
             `Enthusiasm for shipping software and taking ownership of end-to-end features.`
           ],
-          salary: company.salary,
+          salary: calibrateSalaryByExperience(p.text, expTier, company.salary),
           department: p.categories?.team || 'Engineering',
           benefits: [
             `Competitive Equity / Stock Options Package`,
@@ -263,7 +257,7 @@ export class AtsService {
             `Keen eye for UI design details, fluid animations, and micro-interactions.`,
             `Ability to work autonomously in a high-trust, low-bureaucracy engineering environment.`
           ],
-          salary: company.salary,
+          salary: calibrateSalaryByExperience(j.title, expTier, company.salary),
           department: j.departmentName || 'Product Engineering',
           benefits: [
             `Generous Base Salary + Meaningful Early Equity`,
