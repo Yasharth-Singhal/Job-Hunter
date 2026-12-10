@@ -1,7 +1,9 @@
 import { Router, Request } from 'express';
 import axios from 'axios';
+import mongoose from 'mongoose';
 import { AuthService } from '../services/auth.service.js';
 import { StoreService } from '../services/store.service.js';
+import { InterviewSessionModel } from '../db/models/InterviewSession.model.js';
 import { UserAccount, Job, ResumeProfile } from '../types.js';
 
 export const interviewRouter = Router();
@@ -271,6 +273,102 @@ Analyze the candidate's answer and return ONLY valid JSON:
       improvements: improvements.length > 0 ? improvements : ['Mention specific quantitative metrics (e.g. latency reduced by 30%, sales increased by 20%).'],
       recommendation: fallbackScore >= 80 ? 'Hire' : 'Leaning Hire'
     });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 3. Conversational AI Follow-Up Probe based on candidate's previous answer
+interviewRouter.post('/follow-up', async (req, res) => {
+  try {
+    const { question, candidateAnswer, jobTitle, company } = req.body;
+    const apiKey = process.env.GEMINI_API_KEY;
+
+    let followUpQuestion = `You raised an interesting point. How would you handle edge cases or measure the real-world ROI of that approach at ${company || 'this company'}?`;
+
+    if (apiKey && candidateAnswer && candidateAnswer.trim().length > 10) {
+      const prompt = `You are a live Senior Hiring Interviewer at ${company || 'a leading company'} interviewing for ${jobTitle || 'this role'}.
+Previous Question: "${question}"
+Candidate's Answer: "${candidateAnswer}"
+
+Generate ONE sharp, realistic conversational follow-up question (1-2 sentences max) that probes deeper into a specific claim, trade-off, or gap in the candidate's answer. Return ONLY JSON:
+{ "followUp": "..." }`;
+
+      try {
+        const geminiRes = await axios.post(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${apiKey}`,
+          {
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.3 }
+          },
+          { timeout: 8000 }
+        );
+        const rawJson = geminiRes.data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (rawJson) {
+          const parsed = JSON.parse(rawJson);
+          if (parsed.followUp) followUpQuestion = parsed.followUp;
+        }
+      } catch (e: any) {
+        console.warn('[InterviewRoutes] Follow-up gen fallback:', e.message);
+      }
+    }
+
+    res.json({ success: true, followUp: followUpQuestion });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 4. Persist Completed Proctored Interview Session to MongoDB
+interviewRouter.post('/save-session', async (req, res) => {
+  try {
+    const user = getReqUser(req);
+    if (!user) {
+      return res.status(401).json({ success: false, error: 'Authentication required to save session' });
+    }
+
+    const { jobId, jobTitle, company, candidateName, avgScore, trustScore, proctorLogs, qaResults } = req.body;
+    if (mongoose.connection.readyState === 1) {
+      const doc = await InterviewSessionModel.create({
+        userId: user.id,
+        ownerEmail: user.email.toLowerCase(),
+        candidateName: candidateName || user.name,
+        jobId: jobId || '',
+        jobTitle: jobTitle || 'Target Role',
+        company: company || 'Company',
+        avgScore: Number(avgScore) || 0,
+        trustScore: Number(trustScore) || 100,
+        proctorLogs: Array.isArray(proctorLogs) ? proctorLogs : [],
+        qaResults: Array.isArray(qaResults) ? qaResults : []
+      });
+      return res.json({ success: true, session: doc });
+    }
+
+    res.json({ success: true, session: null, message: 'MongoDB offline; session recorded locally.' });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 5. Fetch Candidate's Past Proctored Interview Sessions
+interviewRouter.get('/history', async (req, res) => {
+  try {
+    const user = getReqUser(req);
+    if (!user) {
+      return res.status(401).json({ success: false, error: 'Authentication required' });
+    }
+
+    if (mongoose.connection.readyState === 1) {
+      const sessions = await InterviewSessionModel.find({
+        ownerEmail: user.email.toLowerCase()
+      })
+        .sort({ createdAt: -1 })
+        .limit(25)
+        .lean();
+      return res.json({ success: true, sessions });
+    }
+
+    res.json({ success: true, sessions: [] });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }

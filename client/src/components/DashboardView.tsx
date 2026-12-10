@@ -32,6 +32,7 @@ interface DashboardViewProps {
   onSelectJob: (job: Job) => void;
   onSelectGig: (gig: Gig) => void;
   onOpenVoiceInterview: (job?: Job) => void;
+  onOpenInterviewHistory?: () => void;
   onOpenOfferCalc: () => void;
   onOpenReferralFinder: () => void;
   onOpenAutomation: () => void;
@@ -49,6 +50,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onSelectJob,
   onSelectGig,
   onOpenVoiceInterview,
+  onOpenInterviewHistory,
   onOpenOfferCalc,
   onOpenReferralFinder,
   onOpenAutomation,
@@ -163,16 +165,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         <div 
-          onClick={() => onOpenVoiceInterview()}
+          onClick={() => onOpenInterviewHistory ? onOpenInterviewHistory() : onOpenVoiceInterview()}
           className="p-4 rounded-xl bg-zinc-900/90 border border-zinc-800 hover:border-zinc-700 cursor-pointer transition-all hover:-translate-y-0.5 group"
         >
           <div className="flex items-center justify-between text-zinc-400 mb-2">
-            <span className="text-xs font-medium">Active Interviews</span>
+            <span className="text-xs font-medium">Interview Scorecards</span>
             <Award className="w-4 h-4 text-purple-400 group-hover:scale-110 transition-transform" />
           </div>
           <div className="text-2xl font-bold text-white tracking-tight">{interviewingCount}</div>
           <div className="text-[11px] text-zinc-500 mt-1 flex items-center gap-1">
-            <span className="text-purple-400 font-medium">STAR Q&A ready</span>
+            <span className="text-purple-400 font-medium">View past scorecards</span>
           </div>
         </div>
 

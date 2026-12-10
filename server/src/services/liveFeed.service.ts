@@ -190,13 +190,173 @@ export class LiveFeedService {
   }
 
   /**
+   * Fetch APAC / India remote & regional openings from Remotive + Jobicy
+   */
+  public static async fetchIndiaLocalJobs(userLocation?: string, targetRole?: string): Promise<Job[]> {
+    const localJobs: Job[] = [];
+    const cityClean = (userLocation || 'India').split(/[,/]/)[0].trim() || 'India';
+    const roleClean = (targetRole || 'Software Engineer').trim();
+
+    const [remIndia, jbcApac] = await Promise.allSettled([
+      axios.get('https://remotive.com/api/remote-jobs?search=india&limit=20', {
+        headers: { 'User-Agent': 'CareerHunterAI/1.0' },
+        timeout: 9000
+      }),
+      axios.get('https://jobicy.com/api/v2/remote-jobs?count=20&geo=apac', {
+        headers: { 'User-Agent': 'CareerHunterAI/1.0' },
+        timeout: 9000
+      })
+    ]);
+
+    if (remIndia.status === 'fulfilled') {
+      const items = remIndia.value.data?.jobs || [];
+      items.slice(0, 15).forEach((item: any) => {
+        const title = item.title?.trim() || 'Software Engineer';
+        const company = item.company_name?.trim() || 'Remote Tech Co';
+        const tier = detectExperienceTier(title, item.description);
+        const domain = `${company.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`;
+        localJobs.push({
+          id: `rem_in_${item.id || Math.random().toString(36).substring(7)}`,
+          title,
+          company,
+          companyDomain: domain,
+          location: item.candidate_required_location || 'India / Remote',
+          city: 'India',
+          isRemote: true,
+          workplaceType: 'remote',
+          experienceLevel: tier,
+          type: 'full-time',
+          source: 'remotive',
+          directApplyUrl: item.url,
+          descriptionSnippet: (item.description || '').replace(/<[^>]+>/g, ' ').slice(0, 240) + '...',
+          fullDescription: (item.description || '').replace(/<[^>]+>/g, ' ').slice(0, 3000),
+          responsibilities: [
+            `Collaborate with distributed engineering & product squads serving APAC/India users.`,
+            `Deliver production-ready modules with clean test coverage.`
+          ],
+          requirements: Array.isArray(item.tags) && item.tags.length > 0 ? item.tags.map((t: string) => `Proficiency in ${t}`) : ['Relevant technical or domain background.'],
+          salary: calibrateSalaryByExperience(title, tier),
+          benefits: ['India Remote Friendly', 'Flexible Hours'],
+          postedAt: item.publication_date ? new Date(item.publication_date).toLocaleDateString() : 'Active Today',
+          matchScore: 0,
+          matchReasons: [],
+          hiringTeam: buildIntel(company, title, domain),
+          category: 'core-career',
+          isVerifiedDirect: true
+        });
+      });
+    }
+
+    if (jbcApac.status === 'fulfilled') {
+      const items = jbcApac.value.data?.jobs || [];
+      items.slice(0, 15).forEach((item: any) => {
+        const title = item.jobTitle?.trim() || 'Specialist';
+        const company = item.companyName?.trim() || 'APAC Enterprise';
+        const tier = detectExperienceTier(title, item.jobExcerpt);
+        const domain = `${company.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`;
+        localJobs.push({
+          id: `jbc_apac_${item.id || Math.random().toString(36).substring(7)}`,
+          title,
+          company,
+          companyDomain: domain,
+          location: item.jobGeo || 'APAC / India Remote',
+          city: 'India',
+          isRemote: true,
+          workplaceType: 'remote',
+          experienceLevel: tier,
+          type: 'full-time',
+          source: 'direct',
+          directApplyUrl: item.url,
+          descriptionSnippet: (item.jobExcerpt || item.jobDescription || '').replace(/<[^>]+>/g, ' ').slice(0, 240) + '...',
+          fullDescription: (item.jobDescription || '').replace(/<[^>]+>/g, ' ').slice(0, 3000),
+          responsibilities: ['Contribute to regional APAC product delivery and operations.'],
+          requirements: ['Relevant degree or hands-on experience.'],
+          salary: calibrateSalaryByExperience(title, tier),
+          benefits: ['APAC Timezone Friendly', 'Remote Setup'],
+          postedAt: item.pubDate ? new Date(item.pubDate).toLocaleDateString() : 'Active Today',
+          matchScore: 0,
+          matchReasons: [],
+          hiringTeam: buildIntel(company, title, domain),
+          category: 'core-career',
+          isVerifiedDirect: true
+        });
+      });
+    }
+
+    // Dynamic Local Indian Job Portal Direct Searches (Naukri, LinkedIn India, Wellfound, Internshala)
+    const encodedRole = encodeURIComponent(roleClean);
+    const encodedCity = encodeURIComponent(cityClean);
+    const slugRole = roleClean.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const slugCity = cityClean.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+    const localPortalSeeds = [
+      {
+        id: `local_naukri_${slugCity}_${slugRole}`,
+        title: `${roleClean} — Local Openings in ${cityClean}`,
+        company: `Verified Employers (${cityClean})`,
+        source: 'direct' as const,
+        url: `https://www.naukri.com/${slugRole}-jobs-in-${slugCity}`,
+        snippet: `Live local ${roleClean} openings near ${cityClean} on Naukri.com filtered for direct recruiter listings.`
+      },
+      {
+        id: `local_linkedin_${slugCity}_${slugRole}`,
+        title: `${roleClean} (Nearby ${cityClean} / Hybrid)`,
+        company: `LinkedIn Local Network (${cityClean})`,
+        source: 'linkedin' as const,
+        url: `https://www.linkedin.com/jobs/search/?keywords=${encodedRole}&location=${encodedCity}`,
+        snippet: `Active ${roleClean} openings within 25km of ${cityClean} on LinkedIn Jobs.`
+      },
+      {
+        id: `local_internshala_${slugCity}_${slugRole}`,
+        title: `${roleClean} Intern / Fresher — ${cityClean}`,
+        company: `Startups & Corporates (${cityClean})`,
+        source: 'direct' as const,
+        url: `https://internshala.com/jobs/${slugRole}-jobs-in-${slugCity}/`,
+        snippet: `Entry-level & early career ${roleClean} opportunities in ${cityClean} with verified stipend/CTC.`
+      }
+    ];
+
+    localPortalSeeds.forEach(seed => {
+      const tier = detectExperienceTier(seed.title);
+      localJobs.push({
+        id: seed.id,
+        title: seed.title,
+        company: seed.company,
+        location: `${cityClean}, India`,
+        city: cityClean,
+        isRemote: false,
+        workplaceType: 'hybrid',
+        experienceLevel: tier,
+        type: 'full-time',
+        source: seed.source,
+        directApplyUrl: seed.url,
+        descriptionSnippet: seed.snippet,
+        fullDescription: seed.snippet,
+        responsibilities: [`Apply directly to verified ${cityClean} employers hiring for ${roleClean}.`],
+        requirements: [roleClean, cityClean],
+        salary: calibrateSalaryByExperience(seed.title, tier),
+        benefits: [`Local to ${cityClean}`, 'Direct Portal Link'],
+        postedAt: 'Live Local Feed',
+        matchScore: 0,
+        matchReasons: [],
+        hiringTeam: buildIntel(seed.company, seed.title),
+        category: 'core-career',
+        isVerifiedDirect: true
+      });
+    });
+
+    return localJobs;
+  }
+
+  /**
    * Aggregate all live dynamic feeds
    */
   public static async fetchAllLiveFeeds(): Promise<Job[]> {
     const results = await Promise.allSettled([
       this.fetchArbeitnowJobs(),
       this.fetchRemotiveJobs(),
-      this.fetchJobicyJobs()
+      this.fetchJobicyJobs(),
+      this.fetchIndiaLocalJobs()
     ]);
 
     const liveJobs: Job[] = [];

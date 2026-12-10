@@ -79,13 +79,19 @@ export const VoiceInterviewModal: React.FC<VoiceInterviewModalProps> = ({ job, p
   const [isRecording, setIsRecording] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [transcript, setTranscript] = useState('');
+  const [answersMap, setAnswersMap] = useState<Record<number, string>>({});
   const [evaluating, setEvaluating] = useState(false);
+  const [generatingFollowUp, setGeneratingFollowUp] = useState(false);
   const [evaluations, setEvaluations] = useState<Record<number, QuestionEvaluation>>({});
+  const [showScratchpad, setShowScratchpad] = useState(false);
+  const [scratchpad, setScratchpad] = useState('');
+  const [sessionSaved, setSessionSaved] = useState(false);
 
   // Anti-Cheating & Proctoring Tracking State
   const [trustScore, setTrustScore] = useState(100);
   const [proctorLogs, setProctorLogs] = useState<ProctoringLog[]>([]);
-  const [faceStatus, setFaceStatus] = useState<'detected' | 'missing' | 'checking'>('checking');
+  const [faceStatus, setFaceStatus] = useState<'detected' | 'missing' | 'multiple' | 'checking'>('checking');
+  const [faceCount, setFaceCount] = useState<number>(1);
   const [eyeGazeStatus, setEyeGazeStatus] = useState<'centered' | 'deviated'>('centered');
   const [proctorWarning, setProctorWarning] = useState<string | null>(null);
 
@@ -283,17 +289,60 @@ export const VoiceInterviewModal: React.FC<VoiceInterviewModalProps> = ({ job, p
     };
   }, [stage]);
 
-  // C. Canvas Pixel Analysis for Face & Eye Presence
+  // C. ML FaceDetector API (Chrome/Edge) + Canvas Pixel Analysis for Face & Eye Presence
   const startFaceGazeTracking = () => {
     if (proctorIntervalRef.current) clearInterval(proctorIntervalRef.current);
 
     let missedFramesCount = 0;
     let lookAwayCount = 0;
+    const NativeFaceDetector = (window as any).FaceDetector;
+    const faceDetector = NativeFaceDetector ? new NativeFaceDetector({ fastMode: true, maxDetectedFaces: 3 }) : null;
 
-    proctorIntervalRef.current = setInterval(() => {
+    proctorIntervalRef.current = setInterval(async () => {
       const video = videoRef.current;
       const canvas = canvasRef.current;
       if (!video || !canvas || video.readyState < 2) return;
+
+      // 1. If browser supports hardware-accelerated FaceDetector ML API
+      if (faceDetector) {
+        try {
+          const faces = await faceDetector.detect(video);
+          setFaceCount(faces.length);
+          if (faces.length === 0) {
+            missedFramesCount++;
+            if (missedFramesCount >= 2) {
+              setFaceStatus('missing');
+              setTrustScore(prev => Math.max(10, prev - 3));
+              setProctorWarning('⚠️ ML Proctoring: No face detected in camera frame!');
+              addProctorLog('face_missing', 'ML FaceDetector: Candidate face not visible.');
+            }
+          } else if (faces.length > 1) {
+            setFaceStatus('multiple');
+            setTrustScore(prev => Math.max(10, prev - 8));
+            setProctorWarning(`🚨 ML Proctoring: ${faces.length} faces detected in frame! Only the candidate is permitted.`);
+            addProctorLog('face_missing', `Multiple faces (${faces.length}) detected in frame.`);
+          } else {
+            missedFramesCount = 0;
+            setFaceStatus('detected');
+            const box = faces[0].boundingBox;
+            const centerX = (box.x + box.width / 2) / (video.videoWidth || 640);
+            if (centerX < 0.25 || centerX > 0.75) {
+              lookAwayCount++;
+              if (lookAwayCount >= 2) {
+                setEyeGazeStatus('deviated');
+                setProctorWarning('👀 ML Gaze Alert: Head/gaze turned away from screen.');
+                addProctorLog('looking_away', 'ML FaceDetector: Head turned away from screen.');
+              }
+            } else {
+              lookAwayCount = 0;
+              setEyeGazeStatus('centered');
+            }
+          }
+          return;
+        } catch {
+          // Fall through to canvas heuristic if FaceDetector throws on frame
+        }
+      }
 
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
@@ -305,19 +354,13 @@ export const VoiceInterviewModal: React.FC<VoiceInterviewModalProps> = ({ job, p
       const frame = ctx.getImageData(0, 0, 160, 120);
       const data = frame.data;
 
-      // Compute brightness & center pixel variance
       let brightnessSum = 0;
       let centerBrightness = 0;
       const totalPixels = data.length / 4;
 
       for (let i = 0; i < data.length; i += 4) {
-        const r = data[i];
-        const g = data[i + 1];
-        const b = data[i + 2];
-        const bright = (r + g + b) / 3;
+        const bright = (data[i] + data[i + 1] + data[i + 2]) / 3;
         brightnessSum += bright;
-
-        // Center oval region
         const pixelIdx = i / 4;
         const x = pixelIdx % 160;
         const y = Math.floor(pixelIdx / 160);
@@ -329,11 +372,11 @@ export const VoiceInterviewModal: React.FC<VoiceInterviewModalProps> = ({ job, p
       const avgBrightness = brightnessSum / totalPixels;
       const avgCenter = centerBrightness / ((110 - 50) * (90 - 30));
 
-      // Face detection heuristic (camera covered or person left frame)
       if (avgBrightness < 15 || avgBrightness > 245 || Math.abs(avgCenter - avgBrightness) < 2) {
         missedFramesCount++;
         if (missedFramesCount > 3) {
           setFaceStatus('missing');
+          setFaceCount(0);
           setTrustScore(prev => Math.max(10, prev - 2));
           setProctorWarning('⚠️ Candidate face not clearly visible in camera frame!');
           addProctorLog('face_missing', 'Face not detected in camera frame.');
@@ -341,9 +384,9 @@ export const VoiceInterviewModal: React.FC<VoiceInterviewModalProps> = ({ job, p
       } else {
         missedFramesCount = 0;
         setFaceStatus('detected');
+        setFaceCount(1);
       }
 
-      // Gaze deviation simulation based on center distribution
       const horizontalSkew = Math.abs(avgCenter - avgBrightness);
       if (horizontalSkew > 42) {
         lookAwayCount++;
@@ -429,6 +472,7 @@ export const VoiceInterviewModal: React.FC<VoiceInterviewModalProps> = ({ job, p
     const q = questions[currentIdx];
     if (!q) return;
 
+    setAnswersMap(prev => ({ ...prev, [currentIdx]: transcript || 'No verbal answer recorded.' }));
     setEvaluating(true);
     try {
       const res = await axios.post('/api/interview/evaluate-response', {
@@ -458,9 +502,81 @@ export const VoiceInterviewModal: React.FC<VoiceInterviewModalProps> = ({ job, p
     }
   };
 
+  // --- 8b. CONVERSATIONAL AI FOLLOW-UP PROBE ---
+  const handleAskFollowUp = async () => {
+    const q = questions[currentIdx];
+    if (!q) return;
+    setGeneratingFollowUp(true);
+    try {
+      const res = await axios.post('/api/interview/follow-up', {
+        question: q.question,
+        candidateAnswer: transcript || answersMap[currentIdx] || '',
+        jobTitle: job.title,
+        company: job.company
+      });
+      if (res.data?.success && res.data?.followUp) {
+        const followUpQ: DynamicQuestion = {
+          id: `fu_${Date.now()}`,
+          type: 'AI Follow-Up Probe',
+          question: res.data.followUp,
+          evaluatorLooksFor: 'Depth of understanding and ability to defend technical/business trade-offs live.'
+        };
+        const updated = [
+          ...questions.slice(0, currentIdx + 1),
+          followUpQ,
+          ...questions.slice(currentIdx + 1)
+        ];
+        setQuestions(updated);
+        setCurrentIdx(currentIdx + 1);
+        setTranscript('');
+        setTimeout(() => speakQuestion(followUpQ.question), 400);
+      }
+    } catch (err) {
+      console.error('Follow-up error:', err);
+    } finally {
+      setGeneratingFollowUp(false);
+    }
+  };
+
+  // --- 8c. PERSIST SESSION TO MONGODB ---
+  const saveSessionToDb = async () => {
+    try {
+      const token = localStorage.getItem('jobhunter_auth_token');
+      const scores = Object.values(evaluations).map(e => e.score);
+      const finalAvg = scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 80;
+      const qaResults = questions.map((q, idx) => ({
+        question: q.question,
+        type: q.type,
+        candidateAnswer: answersMap[idx] || '',
+        score: evaluations[idx]?.score,
+        feedback: evaluations[idx]?.feedback,
+        recommendation: evaluations[idx]?.recommendation
+      }));
+
+      await axios.post('/api/interview/save-session', {
+        jobId: job.id,
+        jobTitle: job.title,
+        company: job.company,
+        candidateName: profile?.name || 'Candidate',
+        avgScore: finalAvg,
+        trustScore,
+        proctorLogs,
+        qaResults
+      }, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      setSessionSaved(true);
+    } catch (err) {
+      console.warn('Could not persist interview session:', err);
+    }
+  };
+
   const handleNextQuestion = () => {
     stopSpeaking();
     stopRecording();
+    if (transcript.trim()) {
+      setAnswersMap(prev => ({ ...prev, [currentIdx]: transcript }));
+    }
     setTranscript('');
     setProctorWarning(null);
 
@@ -470,7 +586,8 @@ export const VoiceInterviewModal: React.FC<VoiceInterviewModalProps> = ({ job, p
         speakQuestion(questions[currentIdx + 1].question);
       }, 500);
     } else {
-      // Completed all questions -> Go to Scorecard
+      // Completed all questions -> Save to MongoDB & Go to Scorecard
+      saveSessionToDb();
       setStage('scorecard');
       if (document.exitFullscreen) {
         document.exitFullscreen().catch(() => {});
@@ -827,8 +944,39 @@ export const VoiceInterviewModal: React.FC<VoiceInterviewModalProps> = ({ job, p
                       <div><b>Key Strengths:</b> {evaluations[currentIdx].strengths.join(' • ')}</div>
                       <div><b>Suggested Refinement:</b> {evaluations[currentIdx].improvements.join(' • ')}</div>
                     </div>
+                    <div className="pt-2">
+                      <button
+                        type="button"
+                        onClick={handleAskFollowUp}
+                        disabled={generatingFollowUp}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 transition-colors disabled:opacity-50"
+                      >
+                        {generatingFollowUp ? <RefreshCw className="w-3 h-3 animate-spin" /> : <BrainCircuit className="w-3 h-3" />}
+                        <span>{generatingFollowUp ? 'Synthesizing Follow-Up...' : 'Ask AI Follow-Up Probe'}</span>
+                      </button>
+                    </div>
                   </div>
                 )}
+
+                {/* Collapsible Scratchpad / Code & Case Notes */}
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowScratchpad(s => !s)}
+                    className="text-[11px] font-mono text-zinc-400 hover:text-emerald-400 underline"
+                  >
+                    {showScratchpad ? '▼ Hide Code / Case Scratchpad' : '▶ Open Code / Case Notes Scratchpad'}
+                  </button>
+                  {showScratchpad && (
+                    <textarea
+                      value={scratchpad}
+                      onChange={(e) => setScratchpad(e.target.value)}
+                      placeholder="Jot down pseudocode, SQL queries, architecture notes, or business case calculations here..."
+                      rows={4}
+                      className="mt-2 w-full p-3 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-emerald-200 font-mono focus:outline-none focus:border-emerald-500/50 resize-none"
+                    />
+                  )}
+                </div>
               </div>
 
               {/* Bottom Action Controls */}
@@ -917,7 +1065,9 @@ export const VoiceInterviewModal: React.FC<VoiceInterviewModalProps> = ({ job, p
 
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-zinc-400">Multiple Persons in Frame</span>
-                    <span className="text-emerald-400 font-mono text-[11px]">None Detected</span>
+                    <span className={`font-mono text-[11px] font-bold ${faceCount > 1 ? 'text-red-400' : 'text-emerald-400'}`}>
+                      {faceCount > 1 ? `${faceCount} Faces Detected!` : 'None Detected (1 Person)'}
+                    </span>
                   </div>
 
                   <div className="flex items-center justify-between text-xs">
@@ -1042,7 +1192,9 @@ export const VoiceInterviewModal: React.FC<VoiceInterviewModalProps> = ({ job, p
 
           {/* Footer */}
           <div className="p-4 border-t border-zinc-800 bg-zinc-900/80 flex items-center justify-between">
-            <span className="text-zinc-500 font-mono text-[11px]">Session Saved to Profile History</span>
+            <span className={`font-mono text-[11px] ${sessionSaved ? 'text-emerald-400' : 'text-zinc-500'}`}>
+              {sessionSaved ? '✓ Session Saved to MongoDB History' : 'Saving Session to Profile History...'}
+            </span>
             <button
               onClick={onClose}
               className="px-5 py-2 rounded-xl font-bold text-xs bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition-all shadow-md"

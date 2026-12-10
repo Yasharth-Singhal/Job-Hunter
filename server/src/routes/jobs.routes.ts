@@ -4,6 +4,7 @@ import { AutomationService } from '../services/automation.service.js';
 import { AuthService } from '../services/auth.service.js';
 import { MatchingService } from '../services/matching.service.js';
 import { MncService } from '../services/mnc.service.js';
+import { LiveFeedService } from '../services/liveFeed.service.js';
 import { Job, ResumeProfile, UserAccount } from '../types.js';
 import {
   inferJobExperienceTier,
@@ -266,6 +267,34 @@ jobsRouter.post('/refresh', async (req, res) => {
       totalJobs,
       count: paginatedJobs.length, 
       jobs: paginatedJobs 
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Live India & Local City-Specific Job Scan
+jobsRouter.post('/scan-local', async (req, res) => {
+  try {
+    const user = getReqUser(req);
+    const activeProfile = StoreService.getActiveProfileForUser(user);
+    const targetCity = (req.body?.location as string) || activeProfile.location || 'India';
+    const targetRole = (req.body?.role as string) || activeProfile.targetRoles?.[0] || 'Software Engineer';
+
+    const localJobs = await LiveFeedService.fetchIndiaLocalJobs(targetCity, targetRole);
+    const existing = StoreService.getCachedJobs();
+    const existingIds = new Set(existing.map(j => j.id));
+    const merged = [...localJobs.filter(j => !existingIds.has(j.id)), ...existing].slice(0, 260);
+    StoreService.setCachedJobs(merged);
+
+    const { visibleJobs } = calibrateAndRankJobsForUser(merged, activeProfile, user, false);
+    res.json({
+      success: true,
+      city: targetCity,
+      role: targetRole,
+      localFound: localJobs.length,
+      count: visibleJobs.length,
+      jobs: visibleJobs
     });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });

@@ -20,7 +20,9 @@ import {
   Calculator,
   FileSignature,
   Send,
-  Trash2
+  Trash2,
+  ShieldCheck,
+  Award
 } from 'lucide-react';
 import { AutomationSettings, ResumeProfile, UserAccount } from '../types';
 
@@ -47,6 +49,8 @@ interface NavbarProps {
   onOpenOfferCalc: () => void;
   onOpenContract: () => void;
   onSendTelegramTest: () => void;
+  onOpenAdminPanel?: () => void;
+  onOpenInterviewHistory?: () => void;
   onRefresh: () => void;
   isRefreshing: boolean;
   isLightMode: boolean;
@@ -74,6 +78,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenOfferCalc,
   onOpenContract,
   onSendTelegramTest,
+  onOpenAdminPanel,
+  onOpenInterviewHistory,
   onRefresh,
   isRefreshing,
   isLightMode,
@@ -335,6 +341,24 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <FileSignature className="w-3.5 h-3.5 text-purple-400" />
                   <span>Freelance Contract Gen</span>
                 </button>
+                {onOpenInterviewHistory && (
+                  <button
+                    onClick={() => { onOpenInterviewHistory(); setToolsDropdownOpen(false); }}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-zinc-200 hover:bg-zinc-800 transition-colors text-left"
+                  >
+                    <Award className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Interview History & Scores</span>
+                  </button>
+                )}
+                {currentUser?.role === 'admin' && onOpenAdminPanel && (
+                  <button
+                    onClick={() => { onOpenAdminPanel(); setToolsDropdownOpen(false); }}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-emerald-300 font-semibold hover:bg-zinc-800 transition-colors text-left"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Admin & Placement Console</span>
+                  </button>
+                )}
                 <div className="my-1 border-t border-zinc-800" />
                 <button
                   onClick={() => { onToggleTheme(); setToolsDropdownOpen(false); }}
@@ -353,6 +377,18 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             )}
           </div>
+
+          {/* Admin Console Shortcut (Admin Only) */}
+          {currentUser?.role === 'admin' && onOpenAdminPanel && (
+            <button
+              onClick={onOpenAdminPanel}
+              className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 rounded-lg transition-all whitespace-nowrap"
+              title="Admin & Placement Cell Analytics Console"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden lg:inline">Admin</span>
+            </button>
+          )}
 
           {/* Telegram Bot Test */}
           <button

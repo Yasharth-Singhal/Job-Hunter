@@ -17,6 +17,7 @@ import { earningsRouter } from './routes/earnings.routes.js';
 import { resumeVersionsRouter } from './routes/resumeVersions.routes.js';
 import { authRouter } from './routes/auth.routes.js';
 import { interviewRouter } from './routes/interview.routes.js';
+import { adminRouter } from './routes/admin.routes.js';
 import { AutomationService } from './services/automation.service.js';
 import { TelegramBotService } from './services/telegramBot.service.js';
 import { AuthService } from './services/auth.service.js';
@@ -46,6 +47,7 @@ app.use('/api/analytics', analyticsRouter);
 app.use('/api/earnings', earningsRouter);
 app.use('/api/resume-versions', resumeVersionsRouter);
 app.use('/api/interview', interviewRouter);
+app.use('/api/admin', adminRouter);
 
 // Telegram Webhook Endpoint (24/7 cloud webhook support)
 app.post('/api/telegram/webhook', async (req, res) => {

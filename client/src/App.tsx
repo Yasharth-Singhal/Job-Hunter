@@ -54,6 +54,8 @@ import { CodingSandboxModal } from './components/CodingSandboxModal';
 import { ContractGeneratorModal } from './components/ContractGeneratorModal';
 import { DashboardView } from './components/DashboardView';
 import { InterviewPreparatoryChartModal } from './components/InterviewPreparatoryChartModal';
+import { InterviewHistoryModal } from './components/InterviewHistoryModal';
+import { AdminDashboardModal } from './components/AdminDashboardModal';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'jobs' | 'gigs' | 'tracker' | 'analytics'>('dashboard');
@@ -113,6 +115,9 @@ export const App: React.FC = () => {
   const [offerCalcOpen, setOfferCalcOpen] = useState(false);
   const [contractGeneratorOpen, setContractGeneratorOpen] = useState(false);
   const [selectedJobForPrepChart, setSelectedJobForPrepChart] = useState<Job | null>(null);
+  const [interviewHistoryOpen, setInterviewHistoryOpen] = useState(false);
+  const [adminPanelOpen, setAdminPanelOpen] = useState(false);
+  const [scanningLocal, setScanningLocal] = useState(false);
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
   const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -248,6 +253,26 @@ export const App: React.FC = () => {
       showToast('Refresh encountered an issue. Re-trying...');
     } finally {
       setIsRefreshing(false);
+    }
+  };
+
+  const handleScanLocalJobs = async () => {
+    setScanningLocal(true);
+    try {
+      const res = await axios.post('/api/jobs/scan-local', {
+        location: profile?.location || 'India',
+        role: profile?.targetRoles?.[0] || 'Software Engineer'
+      });
+      if (res.data?.jobs) {
+        setJobs(res.data.jobs);
+        setSelectedLocation('nearby');
+        showToast(`Found ${res.data.localFound || 0} live local & APAC openings for ${res.data.city}!`);
+      }
+    } catch (err) {
+      console.error('Local scan error:', err);
+      showToast('Failed to scan local jobs.');
+    } finally {
+      setScanningLocal(false);
     }
   };
 
@@ -778,6 +803,8 @@ export const App: React.FC = () => {
         onOpenOfferCalc={() => setOfferCalcOpen(true)}
         onOpenContract={() => setContractGeneratorOpen(true)}
         onSendTelegramTest={handleSendTelegramTest}
+        onOpenAdminPanel={() => setAdminPanelOpen(true)}
+        onOpenInterviewHistory={() => setInterviewHistoryOpen(true)}
         onRefresh={handleRefresh}
         isRefreshing={isRefreshing}
         isLightMode={isLightMode}
@@ -800,6 +827,7 @@ export const App: React.FC = () => {
             onOpenVoiceInterview={(job) => {
               setSelectedJobForVoiceMock(job || jobs[0] || null);
             }}
+            onOpenInterviewHistory={() => setInterviewHistoryOpen(true)}
             onOpenOfferCalc={() => setOfferCalcOpen(true)}
             onOpenReferralFinder={() => setSelectedJobForReferral(jobs[0] || null)}
             onOpenAutomation={() => setAutomationOpen(true)}
@@ -896,10 +924,19 @@ export const App: React.FC = () => {
                 </button>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 sm:gap-3">
                 <span className="text-[11px] text-zinc-400 font-mono">
                   Page {safeJobsPage} of {totalJobsPages} ({filteredJobs.length} openings)
                 </span>
+                <button
+                  onClick={handleScanLocalJobs}
+                  disabled={scanningLocal}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 transition-all disabled:opacity-50"
+                  title="Search live India & nearby city job portals for your current location"
+                >
+                  <MapPin className={`w-3.5 h-3.5 ${scanningLocal ? 'animate-bounce' : ''}`} />
+                  <span>{scanningLocal ? 'Scanning Local...' : `Scan Near ${profile?.location?.split(',')[0] || 'Me'}`}</span>
+                </button>
                 <button
                   onClick={handleRefresh}
                   disabled={isRefreshing}
@@ -1476,6 +1513,18 @@ export const App: React.FC = () => {
           job={selectedJobForVoiceMock}
           profile={profile}
           onClose={() => setSelectedJobForVoiceMock(null)}
+        />
+      )}
+
+      {interviewHistoryOpen && (
+        <InterviewHistoryModal
+          onClose={() => setInterviewHistoryOpen(false)}
+        />
+      )}
+
+      {adminPanelOpen && (
+        <AdminDashboardModal
+          onClose={() => setAdminPanelOpen(false)}
         />
       )}
 
