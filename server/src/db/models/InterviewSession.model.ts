@@ -35,21 +35,21 @@ const InterviewSessionSchema = new Schema<IInterviewSessionDocument>({
   avgScore: { type: Number, required: true },
   trustScore: { type: Number, required: true },
   proctorLogs: [
-    {
-      timestamp: String,
-      type: String,
-      message: String
-    }
+    new Schema({
+      timestamp: { type: String },
+      type: { type: String },
+      message: { type: String }
+    }, { _id: false })
   ],
   qaResults: [
-    {
-      question: String,
-      type: String,
-      candidateAnswer: String,
-      score: Number,
-      feedback: String,
-      recommendation: String
-    }
+    new Schema({
+      question: { type: String },
+      type: { type: String },
+      candidateAnswer: { type: String },
+      score: { type: Number },
+      feedback: { type: String },
+      recommendation: { type: String }
+    }, { _id: false })
   ],
   createdAt: { type: Date, default: Date.now }
 });

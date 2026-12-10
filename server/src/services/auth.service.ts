@@ -71,7 +71,7 @@ export class AuthService {
       const payload = JSON.parse(Buffer.from(b64, 'base64').toString('utf-8'));
       if (payload.exp < Date.now()) return null;
 
-      return StoreService.getUserById(payload.userId) || null;
+      return StoreService.getUserById(payload.userId) || (payload.email ? StoreService.getUserByEmail(payload.email) : undefined) || null;
     } catch {
       return null;
     }

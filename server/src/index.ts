@@ -92,7 +92,9 @@ app.listen(Number(PORT), '0.0.0.0', async () => {
   // Initialize daily cron scheduler
   AutomationService.initScheduler();
   // Start interactive Telegram long polling (for local or cloud instance without webhook)
-  TelegramBotService.startPolling();
+  if (process.env.DISABLE_TELEGRAM_POLLING !== 'true') {
+    TelegramBotService.startPolling();
+  }
 
   // Keep-Alive Self-Ping: Prevents Render free tier from sleeping after 15 minutes of inactivity
   const cloudUrl = process.env.RENDER_EXTERNAL_URL || 'https://job-hunter-ai-nzwc.onrender.com';

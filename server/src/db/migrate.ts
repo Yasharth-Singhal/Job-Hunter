@@ -28,40 +28,43 @@ export async function syncStorageToMongo(): Promise<void> {
       );
     }
 
-    const localProfiles = StoreService.getProfiles();
-    for (const p of localProfiles) {
-      if (!p.id) continue;
-      await ProfileModel.findOneAndUpdate(
-        { profileName: p.profileName, ownerEmail: (p.ownerEmail || 'yashsinghal6244@gmail.com').toLowerCase() },
-        {
-          ownerId: p.ownerId || 'admin_yasharth',
-          ownerEmail: (p.ownerEmail || 'yashsinghal6244@gmail.com').toLowerCase(),
-          profileName: p.profileName,
-          fileName: p.fileName || 'Resume.pdf',
-          filePath: p.filePath || '',
-          name: p.name,
-          email: p.email,
-          phone: p.phone || '',
-          location: p.location || 'India / Remote',
-          targetRoles: p.targetRoles || [],
-          coreSkills: p.coreSkills || [],
-          extracurriculars: p.extracurriculars || [],
-          interests: p.interests || [],
-          minHourlyRate: p.minHourlyRate || 20,
-          monthlyEarningGoal: p.monthlyEarningGoal || 25000,
-          currentMonthlyEarnings: p.currentMonthlyEarnings || 0,
-          githubUrl: p.githubUrl || '',
-          linkedinUrl: p.linkedinUrl || '',
-          portfolioUrl: p.portfolioUrl || '',
-          resumeSummary: p.resumeSummary || '',
-          resumeText: p.resumeText || '',
-          experienceLevel: p.experienceLevel || 'Entry / Fresher',
-          preferredWorkplace: p.preferredWorkplace || 'all',
-          preferredLocation: p.preferredLocation || 'Nearby / Delhi-NCR',
-          collegeName: p.collegeName || ''
-        },
-        { upsert: true, returnDocument: 'after' }
-      );
+    const existingMongoProfiles = await ProfileModel.countDocuments();
+    if (existingMongoProfiles === 0) {
+      const localProfiles = StoreService.getProfiles();
+      for (const p of localProfiles) {
+        if (!p.id) continue;
+        await ProfileModel.findOneAndUpdate(
+          { profileName: p.profileName, ownerEmail: (p.ownerEmail || 'yashsinghal6244@gmail.com').toLowerCase() },
+          {
+            ownerId: p.ownerId || 'admin_yasharth',
+            ownerEmail: (p.ownerEmail || 'yashsinghal6244@gmail.com').toLowerCase(),
+            profileName: p.profileName,
+            fileName: p.fileName || 'Resume.pdf',
+            filePath: p.filePath || '',
+            name: p.name,
+            email: p.email,
+            phone: p.phone || '',
+            location: p.location || 'India / Remote',
+            targetRoles: p.targetRoles || [],
+            coreSkills: p.coreSkills || [],
+            extracurriculars: p.extracurriculars || [],
+            interests: p.interests || [],
+            minHourlyRate: p.minHourlyRate || 20,
+            monthlyEarningGoal: p.monthlyEarningGoal || 25000,
+            currentMonthlyEarnings: p.currentMonthlyEarnings || 0,
+            githubUrl: p.githubUrl || '',
+            linkedinUrl: p.linkedinUrl || '',
+            portfolioUrl: p.portfolioUrl || '',
+            resumeSummary: p.resumeSummary || '',
+            resumeText: p.resumeText || '',
+            experienceLevel: p.experienceLevel || 'Entry / Fresher',
+            preferredWorkplace: p.preferredWorkplace || 'all',
+            preferredLocation: p.preferredLocation || 'Nearby / Delhi-NCR',
+            collegeName: p.collegeName || ''
+          },
+          { upsert: true, returnDocument: 'after' }
+        );
+      }
     }
 
     const localApps = StoreService.getApplications();
