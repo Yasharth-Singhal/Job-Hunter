@@ -4,6 +4,7 @@ import { AutomationService } from '../services/automation.service.js';
 import { AuthService } from '../services/auth.service.js';
 import { MatchingService } from '../services/matching.service.js';
 import { MncService } from '../services/mnc.service.js';
+import { AtsService } from '../services/ats.service.js';
 import { LiveFeedService } from '../services/liveFeed.service.js';
 import { Job, ResumeProfile, UserAccount } from '../types.js';
 import {
@@ -35,11 +36,11 @@ function calibrateAndRankJobsForUser(
   const willApplyIds = new Set(userApps.filter(a => a.status === 'will-apply').map(a => a.jobId));
   const userLoc = activeProfile.location || activeProfile.preferredLocation || '';
 
-  // Ensure fresh local & MNC jobs are always present alongside cached ATS jobs
-  const mncJobs = MncService.getMncJobs();
+  // Use real verified individual job postings (filter out any legacy synthetic search-page entries)
   const seenIds = new Set<string>();
   const combined: Job[] = [];
-  for (const j of [...mncJobs, ...rawJobs]) {
+  for (const j of rawJobs) {
+    if (j.id.startsWith('mnc_') || j.id.startsWith('local_')) continue;
     if (!seenIds.has(j.id)) {
       seenIds.add(j.id);
       combined.push(j);
@@ -136,10 +137,10 @@ jobsRouter.get('/', async (req, res) => {
     const lastRunDate = auto?.lastRun ? new Date(auto.lastRun).toDateString() : '';
     const todayDate = new Date().toDateString();
 
-    // Asynchronous background harvest if empty or stale — serves immediate results without timing out
+    // Harvest real direct-posting ATS jobs if empty, or refresh asynchronously if stale
     if (jobs.length === 0) {
-      AutomationService.executeDailyHarvest().catch(err => console.error('[Background Harvest Error]:', err.message));
-      jobs = MncService.getMncJobs();
+      jobs = await AtsService.harvestAllAtsJobs();
+      if (jobs.length > 0) StoreService.setCachedJobs(jobs);
     } else if (lastRunDate && lastRunDate !== todayDate) {
       AutomationService.executeDailyHarvest().catch(err => console.error('[Background Harvest Error]:', err.message));
     }
@@ -281,10 +282,19 @@ jobsRouter.post('/scan-local', async (req, res) => {
     const targetCity = (req.body?.location as string) || activeProfile.location || 'India';
     const targetRole = (req.body?.role as string) || activeProfile.targetRoles?.[0] || 'Software Engineer';
 
-    const localJobs = await LiveFeedService.fetchIndiaLocalJobs(targetCity, targetRole);
-    const existing = StoreService.getCachedJobs();
+    const [localFeed, paytm, meesho, cred, groww, slice, zscaler] = await Promise.all([
+      LiveFeedService.fetchIndiaLocalJobs(targetCity, targetRole),
+      AtsService.fetchLeverJobs({ name: 'Paytm', slug: 'paytm', domain: 'paytm.com', salary: '₹8 - 16 LPA' }),
+      AtsService.fetchLeverJobs({ name: 'Meesho', slug: 'meesho', domain: 'meesho.com', salary: '₹12 - 22 LPA' }),
+      AtsService.fetchLeverJobs({ name: 'CRED', slug: 'cred', domain: 'cred.club', salary: '₹14 - 24 LPA' }),
+      AtsService.fetchGreenhouseJobs({ name: 'Groww', slug: 'groww', domain: 'groww.in', salary: '₹12 - 22 LPA' }),
+      AtsService.fetchGreenhouseJobs({ name: 'Slice', slug: 'slice', domain: 'sliceit.com', salary: '₹12 - 20 LPA' }),
+      AtsService.fetchGreenhouseJobs({ name: 'Zscaler', slug: 'zscaler', domain: 'zscaler.com', salary: '₹14 - 24 LPA' })
+    ]);
+    const localJobs = [...paytm, ...meesho, ...cred, ...groww, ...slice, ...zscaler, ...localFeed];
+    const existing = StoreService.getCachedJobs().filter(j => !j.id.startsWith('mnc_') && !j.id.startsWith('local_'));
     const existingIds = new Set(existing.map(j => j.id));
-    const merged = [...localJobs.filter(j => !existingIds.has(j.id)), ...existing].slice(0, 260);
+    const merged = [...localJobs.filter(j => !existingIds.has(j.id)), ...existing].slice(0, 320);
     StoreService.setCachedJobs(merged);
 
     const { visibleJobs } = calibrateAndRankJobsForUser(merged, activeProfile, user, false);

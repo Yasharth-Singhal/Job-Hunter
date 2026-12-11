@@ -82,10 +82,19 @@ export class AtsService {
     { name: 'Postman', slug: 'postman', domain: 'postman.com', salary: '₹20 - 35 LPA' },
     { name: 'Razorpay', slug: 'razorpay', domain: 'razorpay.com', salary: '₹18 - 32 LPA' },
     { name: 'MongoDB', slug: 'mongodb', domain: 'mongodb.com', salary: '₹22 - 36 LPA' },
-    { name: 'Docker', slug: 'docker', domain: 'docker.com', salary: '₹22 - 35 LPA' }
+    { name: 'Docker', slug: 'docker', domain: 'docker.com', salary: '₹22 - 35 LPA' },
+    { name: 'Groww', slug: 'groww', domain: 'groww.in', salary: '₹12 - 22 LPA' },
+    { name: 'Slice', slug: 'slice', domain: 'sliceit.com', salary: '₹12 - 20 LPA' },
+    { name: 'Zscaler', slug: 'zscaler', domain: 'zscaler.com', salary: '₹14 - 24 LPA' },
+    { name: 'Rubrik', slug: 'rubrik', domain: 'rubrik.com', salary: '₹16 - 28 LPA' },
+    { name: 'Databricks', slug: 'databricks', domain: 'databricks.com', salary: '₹18 - 32 LPA' },
+    { name: 'GitLab', slug: 'gitlab', domain: 'gitlab.com', salary: '₹16 - 28 LPA' }
   ];
 
   private static LEVER_COMPANIES = [
+    { name: 'Paytm', slug: 'paytm', domain: 'paytm.com', salary: '₹8 - 16 LPA' },
+    { name: 'Meesho', slug: 'meesho', domain: 'meesho.com', salary: '₹12 - 22 LPA' },
+    { name: 'CRED', slug: 'cred', domain: 'cred.club', salary: '₹14 - 24 LPA' },
     { name: 'Netlify', slug: 'netlify', domain: 'netlify.com', salary: '₹22 - 36 LPA' },
     { name: 'Palantir', slug: 'palantir', domain: 'palantir.com', salary: '₹26 - 44 LPA' },
     { name: 'Webflow', slug: 'webflow', domain: 'webflow.com', salary: '₹20 - 34 LPA' },
@@ -93,19 +102,31 @@ export class AtsService {
   ];
 
   private static ASHBY_COMPANIES = [
+    { name: 'Notion', slug: 'notion', domain: 'notion.so', salary: '₹18 - 32 LPA' },
+    { name: 'Supabase', slug: 'supabase', domain: 'supabase.com', salary: '₹16 - 28 LPA' },
     { name: 'Ramp', slug: 'ramp', domain: 'ramp.com', salary: '₹28 - 45 LPA' },
     { name: 'Retool', slug: 'retool', domain: 'retool.com', salary: '₹25 - 42 LPA' },
     { name: 'Linear', slug: 'linear', domain: 'linear.app', salary: '₹30 - 48 LPA' },
     { name: 'Monzo', slug: 'monzo', domain: 'monzo.com', salary: '₹22 - 36 LPA' }
   ];
 
+  private static prioritizeIndiaAndRemote<T>(items: T[], getLoc: (item: T) => string): T[] {
+    const scoreLoc = (item: T) => {
+      const l = (getLoc(item) || '').toLowerCase();
+      if (/\b(india|noida|delhi|gurgaon|gurugram|bengaluru|bangalore|hyderabad|pune|mumbai|chennai|karnataka|maharashtra|uttar pradesh|haryana|tamil nadu)\b/i.test(l)) return 2;
+      if (l.includes('remote') || l.includes('anywhere')) return 1;
+      return 0;
+    };
+    return [...items].sort((a, b) => scoreLoc(b) - scoreLoc(a));
+  }
+
   public static async fetchGreenhouseJobs(company: { name: string; slug: string; domain: string; salary: string }): Promise<Job[]> {
     try {
       const url = `https://boards-api.greenhouse.io/v1/boards/${company.slug}/jobs?content=false`;
       const res = await axios.get<{ jobs: GreenhouseJob[] }>(url, { timeout: 6000 });
-      const rawJobs = res.data?.jobs || [];
+      const rawJobs = this.prioritizeIndiaAndRemote(res.data?.jobs || [], j => j.location?.name || '');
 
-      return rawJobs.slice(0, 15).map((j) => {
+      return rawJobs.slice(0, 18).map((j) => {
         const loc = j.location?.name || 'Remote / Hybrid';
         const isRemote = loc.toLowerCase().includes('remote') || loc.toLowerCase().includes('anywhere');
         const workplaceType = detectWorkplaceType(loc);
@@ -164,9 +185,9 @@ export class AtsService {
     try {
       const url = `https://api.lever.co/v0/postings/${company.slug}?mode=json`;
       const res = await axios.get<LeverPosting[]>(url, { timeout: 6000 });
-      const rawJobs = Array.isArray(res.data) ? res.data : [];
+      const rawJobs = this.prioritizeIndiaAndRemote(Array.isArray(res.data) ? res.data : [], p => p.categories?.location || '');
 
-      return rawJobs.slice(0, 15).map((p) => {
+      return rawJobs.slice(0, 18).map((p) => {
         const loc = p.categories?.location || 'Remote';
         const isRemote = loc.toLowerCase().includes('remote') || loc.toLowerCase().includes('anywhere');
         const workplaceType = detectWorkplaceType(loc);
@@ -223,9 +244,9 @@ export class AtsService {
     try {
       const url = `https://api.ashbyhq.com/posting-api/job-board/${company.slug}`;
       const res = await axios.get<{ jobs?: AshbyJob[]; jobPostings?: AshbyJob[] }>(url, { timeout: 6000 });
-      const rawJobs = res.data?.jobPostings || res.data?.jobs || [];
+      const rawJobs = this.prioritizeIndiaAndRemote(res.data?.jobPostings || res.data?.jobs || [], j => j.location || '');
 
-      return rawJobs.slice(0, 15).map((j) => {
+      return rawJobs.slice(0, 18).map((j) => {
         const loc = j.location || 'Remote';
         const isRemote = loc.toLowerCase().includes('remote') || loc.toLowerCase().includes('anywhere');
         const workplaceType = detectWorkplaceType(loc);

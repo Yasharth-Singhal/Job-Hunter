@@ -25,15 +25,14 @@ export class AutomationService {
       const profile = StoreService.getActiveProfile();
       const notInterestedIds = StoreService.getNotInterestedJobIds();
 
-      // 1. Fetch ATS + Live External APIs + MNC jobs + remote gigs
-      const [atsJobs, liveJobs, mncJobs, remoteGigs] = await Promise.all([
+      // 1. Fetch ATS + Live External APIs + remote gigs (100% direct individual job postings, no static search pages)
+      const [atsJobs, liveJobs, remoteGigs] = await Promise.all([
         AtsService.harvestAllAtsJobs().catch(e => { console.warn('[ATS] Scrape error:', e.message); return []; }),
         LiveFeedService.fetchAllLiveFeeds().catch(e => { console.warn('[LiveFeed] Fetch error:', e.message); return []; }),
-        Promise.resolve(MncService.getMncJobs()),
         GigService.fetchAllGigs(profile as any).catch(e => { console.warn('[Gig] Fetch error:', e.message); return []; })
       ]);
 
-      const rawJobs: Job[] = [...liveJobs, ...atsJobs, ...mncJobs];
+      const rawJobs: Job[] = [...atsJobs, ...liveJobs];
 
       // 2. Filter out jobs permanently marked as "Not Interested"
       const activeJobs = rawJobs.filter(j => !notInterestedIds.has(j.id));

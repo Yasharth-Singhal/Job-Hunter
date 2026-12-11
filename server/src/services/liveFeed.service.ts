@@ -283,68 +283,6 @@ export class LiveFeedService {
       });
     }
 
-    // Dynamic Local Indian Job Portal Direct Searches (Naukri, LinkedIn India, Wellfound, Internshala)
-    const encodedRole = encodeURIComponent(roleClean);
-    const encodedCity = encodeURIComponent(cityClean);
-    const slugRole = roleClean.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    const slugCity = cityClean.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-
-    const localPortalSeeds = [
-      {
-        id: `local_naukri_${slugCity}_${slugRole}`,
-        title: `${roleClean} — Local Openings in ${cityClean}`,
-        company: `Verified Employers (${cityClean})`,
-        source: 'direct' as const,
-        url: `https://www.naukri.com/${slugRole}-jobs-in-${slugCity}`,
-        snippet: `Live local ${roleClean} openings near ${cityClean} on Naukri.com filtered for direct recruiter listings.`
-      },
-      {
-        id: `local_linkedin_${slugCity}_${slugRole}`,
-        title: `${roleClean} (Nearby ${cityClean} / Hybrid)`,
-        company: `LinkedIn Local Network (${cityClean})`,
-        source: 'linkedin' as const,
-        url: `https://www.linkedin.com/jobs/search/?keywords=${encodedRole}&location=${encodedCity}`,
-        snippet: `Active ${roleClean} openings within 25km of ${cityClean} on LinkedIn Jobs.`
-      },
-      {
-        id: `local_internshala_${slugCity}_${slugRole}`,
-        title: `${roleClean} Intern / Fresher — ${cityClean}`,
-        company: `Startups & Corporates (${cityClean})`,
-        source: 'direct' as const,
-        url: `https://internshala.com/jobs/${slugRole}-jobs-in-${slugCity}/`,
-        snippet: `Entry-level & early career ${roleClean} opportunities in ${cityClean} with verified stipend/CTC.`
-      }
-    ];
-
-    localPortalSeeds.forEach(seed => {
-      const tier = detectExperienceTier(seed.title);
-      localJobs.push({
-        id: seed.id,
-        title: seed.title,
-        company: seed.company,
-        location: `${cityClean}, India`,
-        city: cityClean,
-        isRemote: false,
-        workplaceType: 'hybrid',
-        experienceLevel: tier,
-        type: 'full-time',
-        source: seed.source,
-        directApplyUrl: seed.url,
-        descriptionSnippet: seed.snippet,
-        fullDescription: seed.snippet,
-        responsibilities: [`Apply directly to verified ${cityClean} employers hiring for ${roleClean}.`],
-        requirements: [roleClean, cityClean],
-        salary: calibrateSalaryByExperience(seed.title, tier),
-        benefits: [`Local to ${cityClean}`, 'Direct Portal Link'],
-        postedAt: 'Live Local Feed',
-        matchScore: 0,
-        matchReasons: [],
-        hiringTeam: buildIntel(seed.company, seed.title),
-        category: 'core-career',
-        isVerifiedDirect: true
-      });
-    });
-
     return localJobs;
   }
 
